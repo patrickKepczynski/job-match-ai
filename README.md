@@ -1,4 +1,4 @@
-🤖 AI Career-Agent: Framtidens Jobbmatchning
+🤖 AI Karriär-Agent: Framtidens Jobbmatchning
 Välkommen till AI Career-Agent, en intelligent sökmotor som överbryggar gapet mellan komplexa yrkesprofiler och arbetsmarknadens behov. Genom att använda modern RAG-teknik (Retrieval-Augmented Generation) går systemet bortom enkla nyckelord för att istället förstå den semantiska kontexten i en kandidats erfarenhet.
 
 🚀 Snabböversikt
