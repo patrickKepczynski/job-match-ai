@@ -1,0 +1,436 @@
+import os
+import re
+import time
+import json
+import pickle
+
+import numpy as np
+import pandas as pd
+import fitz  # PyMuPDF
+import faiss
+import streamlit as st
+from google import genai
+from sentence_transformers import SentenceTransformer
+
+# ==========================================
+# 1. KONFIGURATION & GRÄNSSNITT (UI)
+# ==========================================
+st.set_page_config(page_title="AI Karriär-Agent", page_icon="🤖", layout="wide")
+
+st.markdown("""
+    <style>
+    /* Global bakgrundsfärg för applikationen */
+    .stApp, .stMain, [data-testid="stAppViewMain"] {
+        background-color: #134a57 !important;
+    }
+
+    /* Solid mörkgrå bakgrund för Streamlit-containers (CV-uppladdning och jobbkort) 
+       eftersom transparent bakgrund skapar renderingsproblem på vissa enheter. */
+    [data-testid="stVerticalBlockBorderWrapper"],
+    [data-testid="stVerticalBlockBorderWrapper"] [data-testid="stVerticalBlock"] {
+        background-color: #1e1f20 !important;
+        border-color: #3f0980 !important; 
+        border-radius: 12px !important;
+    }
+
+    /* Säkerställ hög kontrast (vit text) inuti de mörka korten */
+    [data-testid="stVerticalBlockBorderWrapper"] p,
+    [data-testid="stVerticalBlockBorderWrapper"] h1,
+    [data-testid="stVerticalBlockBorderWrapper"] h2,
+    [data-testid="stVerticalBlockBorderWrapper"] h3,
+    [data-testid="stVerticalBlockBorderWrapper"] h4,
+    [data-testid="stVerticalBlockBorderWrapper"] span,
+    [data-testid="stVerticalBlockBorderWrapper"] label,
+    [data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stMarkdownContainer"] {
+        color: #ffffff !important;
+    }
+
+    /* Länkar ställs till ljusblå för tydlig Call-to-Action */
+    [data-testid="stVerticalBlockBorderWrapper"] a {
+        color: #4da3ff !important; 
+        text-decoration: none !important;
+        font-weight: 600 !important;
+    }
+    
+    /* Visuell feedback för filuppladdningszonen (Dropzone) */
+    [data-testid="stFileUploadDropzone"] {
+        background-color: rgba(255, 255, 255, 0.05) !important; 
+        border: 1px dashed rgba(255, 255, 255, 0.3) !important; 
+        border-radius: 8px !important;
+    }
+    </style>
+    """, unsafe_allow_html=True)
+
+# Autentisering mot Google Gemini API
+try:
+    api_key = st.secrets["GEMINI_API_KEY"]
+    client = genai.Client(api_key=api_key)
+except Exception as e:
+    st.error("Kunde inte ladda API-nyckel. Kontrollera secrets.toml.")
+    st.stop()
+
+
+# ==========================================
+# 2. DATA- OCH MODELLHANTERING
+# ==========================================
+@st.cache_resource
+def load_embedding_model():
+    # Laddar in en flerspråkig transformer-modell.
+    # Cachas via Streamlit för att undvika omladdning vid varje interaktion.
+    return SentenceTransformer('intfloat/multilingual-e5-small')
+
+@st.cache_resource
+def load_search_assets():
+    # Läser in FAISS-indexet (vektordatabas) och tillhörande metadata.
+    # Sätter 'id' som DataFrame-index för snabb uppslagningstid.
+    try:
+        index = faiss.read_index("index.faiss")
+        with open("metadata.pkl", "rb") as f:
+            metadata = pickle.load(f)
+
+        if 'id' in metadata.columns:
+            metadata = metadata.set_index('id')
+
+        return index, metadata
+    except Exception as e:
+        st.error("Saknar index.faiss eller metadata.pkl i arbetskatalogen.")
+        st.stop()
+
+
+# ==========================================
+# 3. LLM-INTEGRATION & HJÄLPFUNKTIONER
+# ==========================================
+def ask_gemini_safe(prompt, model_name="gemini-3.1-flash-lite-preview", max_retries=3, temp=0.1): # Låg temperatur för att minimera hallucinationer och bibehålla strikt format, särskilt viktigt för JSON-svar.
+    wait_time = 2
+    # Säker wrapper för anrop till LLM med inbyggd retry-loop
+    for attempt in range(max_retries):
+        try:
+            # Tvingar fram JSON-format och sätter önskad temperatur
+            res = client.models.generate_content(
+                model=model_name, 
+                contents=prompt,
+                config={
+                    "response_mime_type": "application/json",
+                    "temperature": temp
+                }
+            )
+            return res.text 
+        except Exception as e:
+            if attempt < max_retries - 1:
+                time.sleep(wait_time)
+                wait_time *= 2 # Dubbla väntetiden vid nästa försök
+            else:
+                print(f"API Error efter max försök: {e}")
+                return None
+
+def get_nearby_locations(city):
+    # Vi uppdaterar prompten så den ber om ett korrekt JSON-format istället för kommatecken
+    prompt = f"""
+    Lista alla relevanta kommuner och större stadsdelar inom cirka 60 minuters enkel pendlingsresa med kollektivtrafik från {city} (Sverige). 
+    VIKTIGT: Om staden ligger i närheten av en storstad (t.ex. om man söker från Södertälje), MÅSTE storstaden och dess centrala stadsdelar inkluderas i listan!
+    Svara ENDAST i detta JSON-format:
+    {{
+        "cities": ["stad1", "stad2", "stad3"]
+    }}
+    """
+    res = ask_gemini_safe(prompt)
+
+    try:
+        if res:
+            # Nu kan vi tolka JSON-svaret precis som vi gör med CV:t
+            data = json.loads(res)
+            generated_cities = data.get("cities", [])
+            
+            # Sätter ihop originalstaden med den genererade listan och gör allt till små bokstäver
+            expanded_list = [city.strip().lower()] + [c.strip().lower() for c in generated_cities if c.strip()]
+            return list(set(expanded_list))
+            
+    except Exception as e:
+        print(f"JSON Parsing Error för orter:\n{res}")
+    
+    # Fallback om AI:n mot förmodan kraschar: Sök bara på originalstaden
+    return [city.lower()]
+
+def extract_text_from_pdf(file):
+    # Extraherar råtext från en uppladdad PDF-fil.
+    doc = fitz.open(stream=file.read(), filetype="pdf")
+    return "".join([page.get_text() for page in doc])
+
+def anonymize_and_extract(cv_text):
+    prompt = f"""
+    Du är en strikt rekryteringsassistent. Din uppgift är att anonymisera och sammanfatta detta CV.
+    
+    - TA BORT: Namn, telefonnummer, e-post, gatuadress, ålder och personnummer.
+    - BEHÅLL: Yrkesroller, arbetsuppgifter, utbildning, kompetenser (skills), verktyg och språk.
+    - PLATS: Leta efter vilken stad/kommun personen bor i. Staden MÅSTE ligga i SVERIGE. Om staden ligger utomlands, eller saknas, lämna tomt ("").
+    - ERFARENHETSNIVÅ: Bedöm erfarenhet. Svara ENDAST med: "Student/Junior", "Medior" eller "Senior".
+
+    Identifiera även vilket yrkesfält som passar bäst.
+    
+    Svara i detta JSON-format:
+    {{
+      "anonymized_profile": "Din tvättade sammanfattning här...",
+      "target_field": "yrkesfält",
+      "target_city": "Stadens namn eller tom sträng",
+      "experience_level": "Student/Junior",
+      "keywords": ["ord1", "ord2"]
+    }}
+
+    CV TEXT:
+    {cv_text[:8000]}
+    """
+    
+    # temp=0.1 garanterar att formatet hålls strikt!
+    res = ask_gemini_safe(prompt, temp=0.1)
+    
+    if res is None:
+        return {"anonymized_profile": "Nätverksfel", "target_field": "Okänt yrke", "target_city": "", "experience_level": "Okänd", "keywords": []}
+    
+    try:
+        # Eftersom vi tvingat JSON i ask_gemini_safe, fungerar json.loads direkt
+        return json.loads(res)
+    except Exception as e:
+        print(f"JSON Parsing Error:\n{res}")
+        return {"anonymized_profile": "Kunde inte anonymisera", "target_field": "Okänt yrke", "target_city": "", "experience_level": "Okänd", "keywords": []}
+
+
+# ==========================================
+# 4. TILLSTÅNDSHANTERING (SESSION STATE)
+# ==========================================
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+if "step" not in st.session_state:
+    st.session_state.step = "AWAITING_CV"
+if "user_data" not in st.session_state:
+    st.session_state.user_data = {}
+
+
+# ==========================================
+# 5. ANVÄNDARGRÄNSSNITT (FRONTEND)
+# ==========================================
+st.markdown("<h1 style='text-align: center; color: #ffffff;'>AI Karriär-Agent 🤖</h1>", unsafe_allow_html=True)
+
+# Presentation av systemets arkitektur och begränsningar (Endast synligt vid start)
+if st.session_state.step == "AWAITING_CV":
+    intro_html = """
+<div style="background-color: rgba(0, 0, 0, 0.2); padding: 25px; border-radius: 12px; color: #ffffff; font-size: 15px; line-height: 1.6; margin-bottom: 30px;">
+    <p style="margin-top: 0;"><b>Här använder vi AI för att "läsa" och förstå innehållet i ditt CV.</b></p>
+    <p>Istället för att du ska behöva söka på exakta nyckelord, översätter vår AI din profil till ett matematiskt mönster (vektorsökning). Den letar sedan igenom Platsbankens lediga tjänster för att hitta de annonser vars innehåll är mest likt dina erfarenheter och kompetenser.</p>
+    <ul style="margin-top: 15px; margin-bottom: 15px; padding-left: 20px;">
+        <li style="margin-bottom: 8px;"><b>Integritet:</b> Innan sökningen görs, "tvättar" AI:n ditt CV från personuppgifter.</li>
+        <li style="margin-bottom: 8px;"><b>Data:</b> Jobben hämtas från en sparad fil som uppdateras varje natt från Microsoft Fabric efter anonymisering samt bearbetning (via en snapshot från Jobstream API).</li>
+        <li style="margin-bottom: 8px;"><b>Begränsningar:</b> AI:n är inte felfri. Den kan ibland övertolka nischade termer eller ha svårt med väldigt avancerade CV-layouter.</li>
+        <li><b>Kvalitet in = Kvalitet ut:</b> Ett utförligt CV med mycket branschtext ger betydligt starkare och mer precisa matchningar än ett kortfattat CV.</li>
+    </ul>
+    <p style="margin-bottom: 0;">Om AI:n inte kan hitta någon ort i CV:t, kommer den att fråga dig om vilken stad du söker jobb i. Den är testad på svenska ortsnamn och fungerar bäst med större städer. Svara gärna med en större stad i närheten av där du bor, så får du fler och bättre träffar (t.ex. <i>"Göteborg"</i> istället för <i>"Kungsbacka"</i>).</p>
+</div>
+"""
+    spacer_l, center_intro, spacer_r = st.columns([1, 4, 1])
+    with center_intro:
+        st.markdown(intro_html, unsafe_allow_html=True)
+
+# Renderar sparad chatthistorik
+for msg in st.session_state.messages:
+    if msg["role"] == "info":
+        st.markdown(f"<div style='text-align: center; font-size: 16px; color: #ffffff; margin-bottom: 20px;'>{msg['content']}</div>", unsafe_allow_html=True)
+    else:
+        with st.chat_message(msg["role"]): 
+            st.markdown(msg["content"], unsafe_allow_html=True)
+
+# UPPSTART: Filuppladdning och CV-Extraktion
+if st.session_state.step == "AWAITING_CV":
+    
+    # Hämta storlek på dataset för att visa systemets kapacitet
+    try:
+        _, metadata = load_search_assets() 
+        job_count = f"{len(metadata):,}".replace(",", " ")
+    except:
+        job_count = "tusentals" 
+
+    spacer_left, center_upload, spacer_right = st.columns([1, 2, 1])
+    with center_upload:
+        with st.container(border=True):
+            st.markdown(f"<h3 style='color: #ffffff; margin-top: 0;'> Få en skräddarsydd matchning mot {job_count} lediga jobb på Platsbanken</h3>", unsafe_allow_html=True)
+            st.markdown("<div style='color: #ffffff; font-size: 14px; margin-bottom: 15px;'>📄 Ladda upp ditt CV i PDF-format så initieras AI-matchningen.</div>", unsafe_allow_html=True)
+            uploaded_file = st.file_uploader("", type="pdf")
+            
+    if uploaded_file:
+        with st.spinner("Initierar datatvätt och profilanalys..."):
+            raw_text = extract_text_from_pdf(uploaded_file)
+            ai_data = anonymize_and_extract(raw_text)
+            st.session_state.user_data.update(ai_data)
+            
+            target_city = ai_data.get("target_city", "").strip()
+            
+            # Beslutsträd: Saknas ort i CV:t bryts loopen för manuell input.
+            if target_city:
+                st.session_state.messages.append({"role": "info", "content": f"Profilanalys slutförd. Matchar primärt mot {ai_data['target_field']}. Utgår från {target_city.title()} 🚀"})
+                st.session_state.user_data["target_cities"] = get_nearby_locations(target_city)
+                st.session_state.step = "SEARCHING"
+                st.rerun()
+            else:
+                st.session_state.messages.append({"role": "info", "content": f"Profilanalys slutförd. Matchar primärt mot **{ai_data['target_field']}**. Vilken stad söker du jobb i?"})
+                st.session_state.step = "AWAITING_LOCATION"
+                st.rerun()
+                
+# FALLBACK: Inväntar geografisk input från användaren
+if st.session_state.step == "AWAITING_LOCATION":
+    if prompt := st.chat_input("Vilken stad söker du jobb i?"):
+        st.session_state.messages.append({"role": "user", "content": prompt})
+        
+        with st.spinner("Beräknar pendlingsradie och närliggande orter..."):
+            cities = get_nearby_locations(prompt)
+            st.session_state.user_data["target_cities"] = cities
+            st.session_state.messages.append({"role": "assistant", "content": f"Initierar sökning inom klustret: {', '.join(cities)}."})
+            st.session_state.step = "SEARCHING"
+            st.rerun()
+
+
+# ==========================================
+# 6. SÖKMOTOR & RAG-PIPELINE (Retrieval-Augmented Generation)
+# ==========================================
+if st.session_state.step == "SEARCHING":
+    model = load_embedding_model()
+    index, metadata = load_search_assets()
+    
+    with st.spinner("Beräknar semantisk likhet i vektordatabasen..."):
+        
+        # 1. Omvandla profil till vektor (Prefix 'query: ' krävs för E5-modellen)
+        cv_query = f"query: {st.session_state.user_data['anonymized_profile']}"
+        cv_emb = model.encode([cv_query]).astype('float32')
+        
+        # 2. Utför K-Nearest Neighbors (KNN) sökning i FAISS-index
+        D, I = index.search(cv_emb, 2000)
+        candidates = metadata.iloc[I[0]].copy()
+        
+        # 3. Konvertera FAISS L2-avstånd till en approximativ Cosine Similarity Score (%)
+        candidates['distance'] = D[0]
+        candidates['match_score'] = ((1 - (candidates['distance'] / 2)) * 100).clip(0, 100).round(0).astype(int)
+        
+        # 4. Geografisk Hard-Filtering (Kombinerar kolumnsök och fritextsök i annonsen)
+        target_cities = [c for c in st.session_state.user_data["target_cities"] if c.strip()]
+
+        # --- TILLFÄLLIG FELSÖKNING ---
+        st.info(f"🔍 Letar efter jobb i: {', '.join(target_cities).title()}")
+        # -----------------------------
+        
+        # Vi lägger till re.escape() för att neutralisera eventuella specialtecken från AI:n
+        location_pattern = '|'.join([re.escape(c) for c in target_cities])
+        
+        is_missing_municipality = candidates['workplace_address_municipality'].isna() | (candidates['workplace_address_municipality'] == "")
+        
+        # Vi lägger till regex=True för att vara tydliga mot Pandas och slippa framtida varningar
+        mentions_city = (
+            candidates['headline'].str.contains(location_pattern, case=False, na=False, regex=True) |
+            candidates['description_text'].str.contains(location_pattern, case=False, na=False, regex=True)
+        )
+        
+        matches = candidates[
+            (candidates['workplace_address_municipality'].str.lower().isin(target_cities)) |
+            (is_missing_municipality & mentions_city)
+        ].head(100)
+
+        # 5. LLM-as-a-Judge (Re-ranking och motivering)
+        if not matches.empty:
+            jobs_context = ""
+            # Begränsar till topp 30 för att optimera API-tokens och svarslatens
+            for i, (idx, row) in enumerate(matches.head(30).iterrows()):
+                jobs_context += f"\n[ID: {idx}] {row['headline']} ({row['occupation']})\n{row['description_text'][:200]}...\n"
+
+            exp_level = st.session_state.user_data.get('experience_level', 'Okänd')
+
+            rank_prompt = f"""
+            Du agerar som en objektiv utvärderare. Baserat på profil: {st.session_state.user_data['anonymized_profile']}, välj ut de absolut bästa jobben (max 15).
+            Kandidatnivå: {exp_level}.
+
+            KATEGORISERA VARJE JOBB ENLIGT FÖLJANDE MATRIS:
+            - "MATCH": Passar kandidatens nuvarande tekniska och professionella nivå.
+            - "STRETCH": Seniora roller (5+ år) som matchar domänen men kräver mer erfarenhet.
+
+            Returnera EXAKT ett JSON-objekt enligt formatet nedan (Använd ID från kontexten): 
+            [ {{ "id": "ID_FRÅN_LISTAN", "category": "MATCH", "reason": "Motivering till rekommendationen." }} ]
+            
+            JOBB-KANDIDATER: {jobs_context}
+            """
+            
+            #När appen ska motivera varför du passar för de specifika jobben den har hittat, behöver den vara lite "smartare" och mer kreativ för att koppla ihop synonymer. Därför höjer vi temperaturen något.
+            res = ask_gemini_safe(rank_prompt, temp=0.5)
+            
+            try:
+                if res is None:
+                    raise ValueError("Timeout från LLM-tjänsten. Vänligen försök igen.")
+                
+                recommendations = json.loads(res.replace("```json", "").replace("```", "").strip())
+                
+                st.markdown("---") 
+                spacer_left, center_col, spacer_right = st.columns([1, 2, 1])
+                
+                with center_col:
+                    primary_city = st.session_state.user_data["target_cities"][0].title() if st.session_state.user_data.get("target_cities") else "ditt område"
+
+                    st.markdown(f"### {len(recommendations)} AI-validerade jobb matchar din profil i ditt område! 🎯")
+                    st.caption("Filtrerade via semantisk sökning och manuellt granskade av LLM.")
+                    
+                    valid_jobs_rendered = 0 
+                    
+                    for rec in recommendations:
+                        # Säkerställ att LLM inte halucinerat ett ID som inte existerar
+                        str_job_id = str(rec['id'])
+                        safe_index_list = [str(x) for x in matches.index]
+                        
+                        if str_job_id not in safe_index_list:
+                            continue
+                            
+                        actual_id = matches.index[safe_index_list.index(str_job_id)]
+                        job = matches.loc[actual_id]
+                        valid_jobs_rendered += 1
+                        
+                        # Extraktion och formatering av presentationsdata
+                        category = rec.get('category', 'MATCH')
+                        cat_icon = "🟢 KÄRN-KOMPETENS" if category == "MATCH" else "🟠 STRETCH MÅL"
+                        
+                        employer_text = job.get('employer_name') if pd.notna(job.get('employer_name')) else "Okänd arbetsgivare"
+                        kommun_text = job.get('workplace_address_municipality') if pd.notna(job.get('workplace_address_municipality')) and job.get('workplace_address_municipality') != "" else "Okänd ort"
+                        
+                        pub_raw = str(job.get('publication_date', ''))
+                        pub_date = pub_raw[:10] if pub_raw != 'nan' and pub_raw else "Okänt"
+                        
+                        dead_raw = str(job.get('application_deadline', ''))
+                        deadline = dead_raw[:10] if dead_raw != 'nan' and dead_raw else "Okänt"
+                        
+                        job_url = job.get('webpage_url', '#')
+                        
+                        # Rendera jobb-kortet
+                        with st.container(border=True):
+                            logo_col, text_col = st.columns([1, 6])
+                            
+                            with logo_col:
+                                logo_url = job.get('logo_url')
+                                if pd.notna(logo_url) and str(logo_url).startswith("http"):
+                                    st.image(logo_url, use_container_width=True)
+                                else:
+                                    st.markdown("<h1 style='text-align: center;'>🏢</h1>", unsafe_allow_html=True)
+                                    
+                            with text_col:
+                                st.markdown(f"#### [{job['headline']}]({job_url})")
+                                st.markdown(f"**{employer_text}** - {kommun_text}")
+                                st.write(job['occupation'])
+                                st.caption(f"Publicerad: {pub_date} | Sista ansökan: {deadline} | System-ID: {actual_id} | Vektor-likhet: {job['match_score']}%")
+                                
+                                if category == "MATCH":
+                                    st.success(f"**{cat_icon}:** {rec.get('reason', 'Överensstämmer med profil.')}")
+                                else:
+                                    st.warning(f"**{cat_icon}:** {rec.get('reason', 'Utmanande roll.')}")
+                                    
+                                map_query = f"{employer_text} {kommun_text}".replace(" ", "+")
+                                st.markdown(f"[📍 Visa på Google Maps](https://www.google.com/maps/search/?api=1&query={map_query})")
+                            
+                    if valid_jobs_rendered == 0:
+                        st.warning("Matchningsfel: Systemet kunde inte koppla LLM-referenserna mot FAISS-indexet.")
+                        
+            except Exception as e:
+                st.error(f"Renderingsfel. Felkod: {e}")
+        else:
+            st.warning("Inga statistiskt signifikanta vektor-matchningar funna i valt kluster.")
+        
+        st.session_state.step = "DONE"
