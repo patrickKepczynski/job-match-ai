@@ -1,7 +1,11 @@
-🤖 AI Karriär-Agent: Framtidens Jobbmatchning
+🤖 AI Karriär-Agent: 
+
+Framtidens Jobbmatchning
 Välkommen till AI Career-Agent, en intelligent sökmotor som överbryggar gapet mellan komplexa yrkesprofiler och arbetsmarknadens behov. Genom att använda modern RAG-teknik (Retrieval-Augmented Generation) går systemet bortom enkla nyckelord för att istället förstå den semantiska kontexten i en kandidats erfarenhet.
 
+
 🚀 Snabböversikt
+
 Intelligent sökning: Matchar CV:n mot jobbannonser via vektorsökning och AI-baserad re-ranking.
 
 Privacy by Default: Automatiserad GDPR-tvätt av både annonser och CV:n med hjälp av avancerad Regex-logik och LLM-analys.
@@ -10,7 +14,9 @@ Geografisk relevans: Hittar möjligheter baserat på faktiska pendlingsavstånd 
 
 Smart Pipeline: En helt automatiserad ETL-kedja i Microsoft Fabric som håller systemet uppdaterat dygnet runt.
 
+
 ⚙️ Teknisk Arkitektur & Prestanda
+
 Systemet bygger på en sofistikerad dataströmsarkitektur (Bronze, Silver & Gold) implementerad i Microsoft Fabric.
 
 Inkrementell Vektorisering: För att hantera över 48 500 annonser effektivt används en "Smart Sync"-logik som identifierar nya annonser och endast beräknar embeddings för dessa, samtidigt som inaktuell data rensas ut.
