@@ -92,7 +92,7 @@ def download_data_from_azure():
                     blob_client = blob_service_client.get_blob_client(container=container_name, blob=file_name)
                     with open(file_name, "wb") as download_file:
                         download_file.write(blob_client.download_blob().readall())
-                st.success(f"✅ {file_name} är redo!")
+                st.toast(f"✅ {file_name} är redo!", icon="📦")
     except Exception as e:
         st.error(f"Kunde inte hämta data från Azure. Kontrollera din Connection String. Fel: {e}")
         st.stop()
