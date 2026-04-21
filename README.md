@@ -53,6 +53,38 @@ Etisk AI: Genom att anonymisera data redan vid källan i ETL-pipelinen skyddas i
 
 
 
+🏗️ Data Pipeline & Arkitektur (Fabric ETL)
+
+Projektet använder en Medallion Architecture i Microsoft Fabric för att transformera rådata från Platsbanken till en sökbar AI-applikation.
+
+Eftersom projektet hanterar stora datamängder (ca 48 000 annonser) har en hybridlösning implementerats där kod bor på GitHub och tung data lagras i Azure.
+
+
+
+📂 Pipeline-steg (se mappen /fabric_etl)
+
+Bronze Layer (Ingestion): Hämtar rådata i JSON-format via API och lagrar som råfiler i Lakehouse.
+
+Silver Layer (Transformation): Tvättar data, hanterar saknade värden och optimerar kolumner med PySpark för att förbereda för AI-analys.
+
+Gold Layer (AI & Indexing): * Embeddings: Genererar vektorer med multilingual-e5-small (lokal modell i Fabric) för att hantera svensk text effektivt.
+
+Vektor-sök: Bygger ett FAISS-index för blixtsnabb likhetssökning.
+
+Export: Då metadata-filen (ca 145 MB) överskrider GitHubs gränser på 25 MB, synkroniseras Gold-lagret automatiskt till Azure Blob Storage (Sweden Central) istället för GitHub.
+
+
+
+☁️ Molninfrastruktur & Säkerhet
+
+Deployment: Appen körs på Streamlit Cloud och är kopplad till detta privata repository.
+
+Secrets Management: Känsliga nycklar för Gemini AI och Azure Storage hanteras via Streamlit Secrets och lagras aldrig i klartext i koden.
+
+Säkerhet: Miljöspecifika filer som .venv och lokala konfigurationer exkluderas via en strikt .gitignore.
+
+
+
 🛠️ Installation & Körning
 
 Klona repot.
@@ -120,6 +152,37 @@ The Digital Divide: The system favors users who master a technically dense profe
 
 Ethical AI: By anonymizing data at the source within the ETL pipeline, individual privacy is protected by design, which is a prerequisite for professional use.
 
+
+
+🏗️ Data Pipeline & Architecture (Fabric ETL)
+
+This project utilizes a Medallion Architecture within Microsoft Fabric to transform raw data from the Swedish Public Employment Service (Platsbanken) into a searchable AI-driven application.
+
+To handle the large dataset (approx. 48,000 job ads), a hybrid infrastructure was implemented: the code resides on GitHub, while heavy data assets are stored in Azure.
+
+
+
+📂 Pipeline Stages (refer to /fabric_etl directory)
+
+Bronze Layer (Ingestion): Raw data is fetched in JSON format via API and stored as raw files in the Lakehouse.
+
+Silver Layer (Transformation): Data is cleaned, missing values are handled, and columns are optimized using PySpark to prepare for AI analysis.
+
+Gold Layer (AI & Indexing): * Embeddings: Vector generation is performed using multilingual-e5-small (a local open-source model in Fabric) to process Swedish text efficiently.
+
+Vector Search: A FAISS index is built for lightning-fast similarity searches.
+
+Export: Since the metadata file (approx. 145 MB) exceeds GitHub's 25 MB limit, the Gold layer is automatically synchronized to Azure Blob Storage (Sweden Central) rather than GitHub.
+
+
+
+☁️ Cloud Infrastructure & Security
+
+Deployment: The application is hosted on Streamlit Cloud and connected to this private repository.
+
+Secrets Management: Sensitive keys for Gemini AI and Azure Storage are managed via Streamlit Secrets and are never stored in plaintext within the code.
+
+Security: Environment-specific files such as .venv and local configurations are excluded via a strict .gitignore.
 
 
 🛠️ Installation & Usage
