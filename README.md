@@ -103,7 +103,7 @@ To ensure system quality, an independent evaluation framework was developed wher
 
 Baseline (Raw vector search): 3.2 / 5.0.
 
-Final Benchmark (With full app logic): 4.4 / 5.0.
+Final Benchmark (With full app logic): 4.2 / 5.0.
 
 Reflection on results:
 After conducting several tests, the results consistently range between 4.0 and 4.5, which is a very strong outcome for a prototype. The evaluation utilized fictional but detailed profiles, and the app generally generates enough results for a successful match, provided the CV text is comprehensive.
