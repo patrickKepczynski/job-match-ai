@@ -12,6 +12,8 @@ import streamlit as st
 from google import genai
 from sentence_transformers import SentenceTransformer
 
+from azure.storage.blob import BlobServiceClient
+
 # ==========================================
 # 1. KONFIGURATION & GRÄNSSNITT (UI)
 # ==========================================
@@ -70,19 +72,40 @@ except Exception as e:
     st.stop()
 
 
-# ==========================================
+# # ==========================================
 # 2. DATA- OCH MODELLHANTERING
 # ==========================================
+
+def download_data_from_azure():
+    """Hämtar tunga filer från Azure om de saknas lokalt."""
+    files = ["index.faiss", "metadata.pkl"]
+    container_name = "job-data"
+    
+    # Hämtas från Advanced Settings -> Secrets på Streamlit.io
+    try:
+        connect_str = st.secrets["AZURE_STORAGE_CONNECTION_STRING"]
+        blob_service_client = BlobServiceClient.from_connection_string(connect_str)
+        
+        for file_name in files:
+            if not os.path.exists(file_name):
+                with st.spinner(f"Hämtar {file_name} från Azure Sweden Central..."):
+                    blob_client = blob_service_client.get_blob_client(container=container_name, blob=file_name)
+                    with open(file_name, "wb") as download_file:
+                        download_file.write(blob_client.download_blob().readall())
+                st.success(f"✅ {file_name} är redo!")
+    except Exception as e:
+        st.error(f"Kunde inte hämta data från Azure. Kontrollera din Connection String. Fel: {e}")
+        st.stop()
+
 @st.cache_resource
 def load_embedding_model():
-    # Laddar in en flerspråkig transformer-modell.
-    # Cachas via Streamlit för att undvika omladdning vid varje interaktion.
     return SentenceTransformer('intfloat/multilingual-e5-small')
 
 @st.cache_resource
 def load_search_assets():
-    # Läser in FAISS-indexet (vektordatabas) och tillhörande metadata.
-    # Sätter 'id' som DataFrame-index för snabb uppslagningstid.
+    # SÄKERSTÄLL ATT DATA FINNS INNAN VI LÄSER
+    download_data_from_azure()
+    
     try:
         index = faiss.read_index("index.faiss")
         with open("metadata.pkl", "rb") as f:
@@ -93,7 +116,7 @@ def load_search_assets():
 
         return index, metadata
     except Exception as e:
-        st.error("Saknar index.faiss eller metadata.pkl i arbetskatalogen.")
+        st.error(f"Fel vid inläsning av filer: {e}")
         st.stop()
 
 
@@ -218,7 +241,7 @@ if st.session_state.step == "AWAITING_CV":
     <p>Istället för att du ska behöva söka på exakta nyckelord, översätter vår AI din profil till ett matematiskt mönster (vektorsökning). Den letar sedan igenom Platsbankens lediga tjänster för att hitta de annonser vars innehåll är mest likt dina erfarenheter och kompetenser.</p>
     <ul style="margin-top: 15px; margin-bottom: 15px; padding-left: 20px;">
         <li style="margin-bottom: 8px;"><b>Integritet:</b> Innan sökningen görs, "tvättar" AI:n ditt CV från personuppgifter.</li>
-        <li style="margin-bottom: 8px;"><b>Data:</b> Jobben hämtas från en sparad fil som uppdateras varje natt från Microsoft Fabric efter anonymisering samt bearbetning (via en snapshot från Jobstream API).</li>
+        <li style="margin-bottom: 8px;"><b>Data:</b> Jobben uppdateras varje natt (via en snapshot från Jobstream API).</li>
         <li style="margin-bottom: 8px;"><b>Begränsningar:</b> AI:n är inte felfri. Den kan ibland övertolka nischade termer eller ha svårt med väldigt avancerade CV-layouter.</li>
         <li><b>Kvalitet in = Kvalitet ut:</b> Ett utförligt CV med mycket branschtext ger betydligt starkare och mer precisa matchningar än ett kortfattat CV.</li>
     </ul>
