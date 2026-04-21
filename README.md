@@ -34,7 +34,7 @@ För att säkerställa systemets kvalitet har ett oberoende utvärderingsramverk
 
 Baslinje (Rå vektorsökning): 3.2 / 5.0.
 
-Slutgiltig Benchmark (Med fullständig app-logik): 4.4 / 5.0.
+Slutgiltig Benchmark (Med fullständig app-logik): 4.2 / 5.0.
 
 Reflektion kring resultatet:
 Efter att ha kört ett par tester kan jag konstatera att resultatet pendlar mellan 4.0 till 4.5, vilket är ett mycket starkt resultat för en prototyp. Underlaget vid utvärdering bestod av fiktiva men detaljerade profiler, och appen genererar i regel tillräckligt många resultat för en lyckad matchning förutsatt att CV-texten är utförlig.
