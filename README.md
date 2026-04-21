@@ -41,7 +41,7 @@ Efter att ha kört ett par tester kan jag konstatera att resultatet pendlar mell
 
 
 
-💡 Reflektion & Framtidsutsikter (VG-Analys)
+💡 Reflektion & Framtidsutsikter
 
 I en verklig miljö kan denna modell fungera som en demokratiserande kraft på arbetsmarknaden. Arbetet har dock belyst viktiga utmaningar som kräver ett kritiskt förhållningssätt:
 
