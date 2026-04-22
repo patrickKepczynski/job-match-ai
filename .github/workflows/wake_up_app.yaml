@@ -1,0 +1,16 @@
+name: Wake Up Streamlit App
+
+on:
+  schedule:
+    # Körs varje dag kl 03:00 UTC (ca kl 05:00 svensk tid sommartid och kl 04:00 svensk tid vintertid)
+    # Justera tiden så den passar efter Fabric-pipeline!
+    - cron: '0 3 * * *'
+  workflow_dispatch: # Gör att man kan starta den manuellt på fliken Actions på GitHub för att testa
+
+jobs:
+  ping_app:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Streamlit URL
+        run: |
+          curl -I https://hitta-jobb.streamlit.app
