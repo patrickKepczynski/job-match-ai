@@ -277,26 +277,17 @@ st.markdown("<h1 style='text-align: center; color: #ffffff;'>AI-driven jobbmatch
 
 # Presentation av systemets arkitektur och begränsningar (Endast synligt vid start)
 if st.session_state.step == "AWAITING_CV":
-    # VIKTIGT: Ingen indragning inuti trippel-citattecknen nedan
+    # VIKTIGT: ALL text måste ligga slickad mot vänsterkanten för att undvika kodblock!
     intro_html = """<div style="background-color: rgba(0, 0, 0, 0.2); padding: 25px; border-radius: 12px; color: #ffffff; font-size: 15px; line-height: 1.6; margin-bottom: 30px;">
-    <p style="margin-top: 0;"><b>En datadriven AI-motor för smart jobbmatchning.</b></p>
-
-    <p>
-        Denna applikation analyserar CV:n med semantisk AI för att identifiera relevanta jobb baserat på faktisk innebörd – inte enbart nyckelord.
-        Istället för traditionell sökning omvandlas varje CV till en strukturerad kompetensprofil som matchas mot aktuella jobbannonser från Arbetsförmedlingen.
-    </p>
-
-    <ul style="margin-top: 15px; margin-bottom: 15px; padding-left: 20px;">
-        <li style="margin-bottom: 8px;"><b>Match Score (%):</b> Beräknas baserat på semantisk likhet mellan CV och jobbannonser.</li>
-        <li style="margin-bottom: 8px;"><b>Why you match:</b> Transparent förklaring av varför ett specifikt jobb rekommenderas.</li>
-        <li style="margin-bottom: 8px;"><b>Datapipeline:</b> Automatiserad synk av nya jobbannonser med dagliga uppdateringar.</li>
-        <li style="margin-bottom: 8px;"><b>Integritet:</b> Persondata anonymiseras innan analys enligt privacy-by-design-principer.</li>
-    </ul>
-
-    <p style="margin-bottom: 0;">
-        Tekniskt bygger systemet på NLP och embeddings för att förstå kontext i text, samt på en strukturerad pipeline som omvandlar ostrukturerad CV-data till en analyserbar kompetensmodell.
-        Målet är att minska ineffektiv jobbsökning genom att ersätta keyword-baserade system med semantisk förståelse av faktisk kompetens.
-    </p>
+<p style="margin-top: 0;"><b>En datadriven AI-motor för smart jobbmatchning.</b></p>
+<p>Denna applikation analyserar CV:n med semantisk AI för att identifiera relevanta jobb baserat på faktisk innebörd – inte enbart nyckelord. Istället för traditionell sökning omvandlas varje CV till en strukturerad kompetensprofil som matchas mot aktuella jobbannonser från Arbetsförmedlingen.</p>
+<ul style="margin-top: 15px; margin-bottom: 15px; padding-left: 20px;">
+<li style="margin-bottom: 8px;"><b>Match Score (%):</b> Beräknas baserat på semantisk likhet mellan CV och jobbannonser.</li>
+<li style="margin-bottom: 8px;"><b>Why you match:</b> Transparent förklaring av varför ett specifikt jobb rekommenderas.</li>
+<li style="margin-bottom: 8px;"><b>Datapipeline:</b> Automatiserad synk av nya jobbannonser med dagliga uppdateringar.</li>
+<li style="margin-bottom: 8px;"><b>Integritet:</b> Persondata anonymiseras innan analys enligt privacy-by-design-principer.</li>
+</ul>
+<p style="margin-bottom: 0;">Tekniskt bygger systemet på NLP och embeddings för att förstå kontext i text, samt på en strukturerad pipeline som omvandlar ostrukturerad CV-data till en analyserbar kompetensmodell. Målet är att minska ineffektiv jobbsökning genom att ersätta keyword-baserade system med semantisk förståelse av faktisk kompetens.</p>
 </div>"""
 
     spacer_l, center_intro, spacer_r = st.columns([1, 4, 1])
