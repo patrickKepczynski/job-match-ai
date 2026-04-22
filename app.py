@@ -3,7 +3,7 @@ import re
 import time
 import json
 import pickle
-
+import datetime
 import numpy as np
 import pandas as pd
 import fitz  # PyMuPDF
@@ -72,40 +72,67 @@ except Exception as e:
     st.stop()
 
 
-# # ==========================================
+# ==========================================
 # 2. DATA- OCH MODELLHANTERING
 # ==========================================
 
 def download_data_from_azure():
-    """Hämtar tunga filer från Azure om de saknas lokalt."""
+    """
+    1. Kollar om filerna saknas på servern.
+    2. Kollar om filerna är gamla (inte från idag).
+    3. Laddar ner från Azure om det behövs.
+    Körs UTANFÖR cache för att undvika Streamlit-krascher.
+    """
     files = ["index.faiss", "metadata.pkl"]
     container_name = "job-data"
+    today = datetime.date.today()
     
-    # Hämtas från Advanced Settings -> Secrets på Streamlit.io
     try:
         connect_str = st.secrets["AZURE_STORAGE_CONNECTION_STRING"]
         blob_service_client = BlobServiceClient.from_connection_string(connect_str)
         
         for file_name in files:
+            should_download = False
+            
+            # Kontroll 1: Finns filen?
             if not os.path.exists(file_name):
-                with st.spinner(f"Hämtar {file_name} från Azure Sweden Central..."):
+                should_download = True
+            else:
+                # Kontroll 2: Är filen från idag?
+                file_time = datetime.date.fromtimestamp(os.path.getmtime(file_name))
+                if file_time < today:
+                    should_download = True
+                    os.remove(file_name) # Städar bort gårdagens data
+            
+            # Om vi saknar filen eller har raderat den gamla -> Ladda ner
+            if should_download:
+                with st.spinner(f"Hämtar dagens uppdatering av {file_name} från Azure..."):
                     blob_client = blob_service_client.get_blob_client(container=container_name, blob=file_name)
                     with open(file_name, "wb") as download_file:
                         download_file.write(blob_client.download_blob().readall())
-                st.toast(f"✅ {file_name} är redo!", icon="📦")
+                
+                # Diskret notis som försvinner (inga permanenta gröna rutor!)
+                st.toast(f"✅ {file_name} är uppdaterad!", icon="🔄")
+                
     except Exception as e:
-        st.error(f"Kunde inte hämta data från Azure. Kontrollera din Connection String. Fel: {e}")
-        st.stop()
+        st.error(f"Kunde inte hämta data från Azure. Fel: {e}")
+        st.stop() # Stoppar körningen snyggt om Azure skulle ligga nere
+
+# --- KÖR NEDLADDNINGEN INNAN MODELLERNA LADDAS IN ---
+# Detta garanterar att filerna finns på plats när cache-funktionen nedan anropas
+download_data_from_azure()
 
 @st.cache_resource
 def load_embedding_model():
+    """Laddar in AI-modellen till RAM-minnet en gång per session."""
     return SentenceTransformer('intfloat/multilingual-e5-small')
 
 @st.cache_resource
 def load_search_assets():
-    # SÄKERSTÄLL ATT DATA FINNS INNAN VI LÄSER
-    download_data_from_azure()
-    
+    """
+    Läser in FAISS-indexet och metadatan från hårddisken till RAM-minnet.
+    Denna funktion gör NU BARA inläsning - inga UI-element som kan krascha cachen!
+    """
     try:
         index = faiss.read_index("index.faiss")
         with open("metadata.pkl", "rb") as f:
@@ -116,7 +143,7 @@ def load_search_assets():
 
         return index, metadata
     except Exception as e:
-        st.error(f"Fel vid inläsning av filer: {e}")
+        st.error(f"Fel vid inläsning av lokala datafiler: {e}")
         st.stop()
 
 
