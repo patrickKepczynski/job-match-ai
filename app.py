@@ -119,6 +119,27 @@ def download_data_from_azure():
         st.error(f"Kunde inte hämta data från Platsbanken. Fel: {e}")
         st.stop() # Stoppar körningen snyggt om Azure skulle ligga nere
 
+@st.cache_resource
+def load_embedding_model():
+    #Laddar in AI-modellen till RAM-minnet en gång per session.
+    return SentenceTransformer('intfloat/multilingual-e5-small')
+
+@st.cache_resource
+def load_search_assets(_timestamp):
+    #Läser in FAISS-indexet och metadatan från hårddisken till RAM-minnet.
+    try:
+        index = faiss.read_index("index.faiss")
+        with open("metadata.pkl", "rb") as f:
+            metadata = pickle.load(f)
+
+        if 'id' in metadata.columns:
+            metadata = metadata.set_index('id')
+
+        return index, metadata
+    except Exception as e:
+        st.error(f"Fel vid inläsning av lokala datafiler: {e}")
+        st.stop()
+
 # --- KÖR NEDLADDNINGEN INNAN MODELLERNA LADDAS IN ---
 # Detta garanterar att filerna finns på plats när cache-funktionen nedan anropas
 # 1. Kolla om vi behöver ladda ner från Azure (Körs alltid först)
@@ -137,30 +158,6 @@ st.session_state.last_ts = file_ts
 # 3. Ladda in tunga assets direkt (Nu ser roboten detta!)
 model_ai = load_embedding_model()
 index, metadata = load_search_assets(file_ts)
-
-@st.cache_resource
-def load_embedding_model():
-    """Laddar in AI-modellen till RAM-minnet en gång per session."""
-    return SentenceTransformer('intfloat/multilingual-e5-small')
-
-@st.cache_resource
-def load_search_assets(_timestamp):
-    """
-    Läser in FAISS-indexet och metadatan från hårddisken till RAM-minnet.
-    Denna funktion gör NU BARA inläsning - inga UI-element som kan krascha cachen!
-    """
-    try:
-        index = faiss.read_index("index.faiss")
-        with open("metadata.pkl", "rb") as f:
-            metadata = pickle.load(f)
-
-        if 'id' in metadata.columns:
-            metadata = metadata.set_index('id')
-
-        return index, metadata
-    except Exception as e:
-        st.error(f"Fel vid inläsning av lokala datafiler: {e}")
-        st.stop()
 
 
 # ==========================================
