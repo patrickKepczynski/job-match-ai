@@ -483,7 +483,7 @@ if st.session_state.step == "SEARCHING":
                                 st.markdown(f"#### [{job['headline']}]({job_url})")
                                 st.markdown(f"**{employer_text}** - {kommun_text}")
                                 st.write(job['occupation'])
-                                st.caption(f"Publicerad: {pub_date} | Sista ansökan: {deadline} | System-ID: {actual_id} | Vektor-likhet: {job['match_score']}%")
+                                st.caption(f"Publicerad: {pub_date} | Sista ansökan: {deadline} | Annons-ID: {actual_id} | Matchningsgrad: {job['match_score']}%")
                                 
                                 if category == "MATCH":
                                     st.success(f"**{cat_icon}:** {rec.get('reason', 'Överensstämmer med profil.')}")
