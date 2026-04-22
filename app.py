@@ -433,7 +433,8 @@ if st.session_state.step == "SEARCHING":
                 spacer_left, center_col, spacer_right = st.columns([1, 2, 1])
                 
                 with center_col:
-                    primary_city = st.session_state.user_data["target_cities"][0].title() if st.session_state.user_data.get("target_cities") else "ditt område"
+                    loc_dict = st.session_state.user_data.get("target_cities", {})
+                    primary_city = loc_dict.get("display", ["ditt område"])[0].title() if loc_dict else "ditt område"
 
                     st.markdown(f"### {len(recommendations)} AI-validerade jobb matchar din profil i ditt område! 🎯")
                     st.caption("Filtrerade via semantisk sökning och manuellt granskade av LLM.")
