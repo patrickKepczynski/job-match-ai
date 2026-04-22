@@ -346,6 +346,18 @@ if st.session_state.step == "SEARCHING":
     
     # Skapar "kvittot" genom att kolla när metadata-filen senast ändrades
     file_ts = os.path.getmtime("metadata.pkl") if os.path.exists("metadata.pkl") else 0
+    
+    # Vi kollar om vi redan har en tidsstämpel sparad och om den skiljer sig från filen på disken
+    if "last_ts" in st.session_state and st.session_state.last_ts != file_ts:
+        # Om filen är ny (t.ex. efter uppdatering från Azure/GitHub):
+        st.cache_resource.clear()  # Tömmer Streamlits interna cache så att vi tvingas ladda om indexet och metadatan med den nya filen
+        import gc
+        gc.collect()               # Tvingar Python att frigöra dött minne direkt
+        st.toast("Uppdaterar databas i minnet...", icon="🧹")
+
+    # Spara den nuvarande tidsstämpeln i sessionen
+    st.session_state.last_ts = file_ts
+    
     index, metadata = load_search_assets(file_ts)
     
     with st.spinner("Beräknar semantisk likhet i vektordatabasen..."):
