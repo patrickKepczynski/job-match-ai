@@ -128,7 +128,7 @@ def load_embedding_model():
     return SentenceTransformer('intfloat/multilingual-e5-small')
 
 @st.cache_resource
-def load_search_assets():
+def load_search_assets(_timestamp):
     """
     Läser in FAISS-indexet och metadatan från hårddisken till RAM-minnet.
     Denna funktion gör NU BARA inläsning - inga UI-element som kan krascha cachen!
@@ -264,8 +264,8 @@ st.markdown("<h1 style='text-align: center; color: #ffffff;'>AI Karriär-Agent �
 if st.session_state.step == "AWAITING_CV":
     intro_html = """
 <div style="background-color: rgba(0, 0, 0, 0.2); padding: 25px; border-radius: 12px; color: #ffffff; font-size: 15px; line-height: 1.6; margin-bottom: 30px;">
-    <p style="margin-top: 0;"><b>Här använder vi AI för att "läsa" och förstå innehållet i ditt CV.</b></p>
-    <p>Istället för att du ska behöva söka på exakta nyckelord, översätter vår AI din profil till ett matematiskt mönster (vektorsökning). Den letar sedan igenom Platsbankens lediga tjänster för att hitta de annonser vars innehåll är mest likt dina erfarenheter och kompetenser.</p>
+    <p style="margin-top: 0;"><b>Här används AI för att "läsa" och förstå innehållet i ditt CV.</b></p>
+    <p>Istället för att du ska behöva söka på exakta nyckelord för att hitta matchande jobb, översätter AI:n din profil till ett matematiskt mönster. Den letar sedan igenom Platsbankens lediga tjänster för att hitta de annonser vars innehåll är mest likt dina erfarenheter och kompetenser.</p>
     <ul style="margin-top: 15px; margin-bottom: 15px; padding-left: 20px;">
         <li style="margin-bottom: 8px;"><b>Integritet:</b> Innan sökningen görs, "tvättar" AI:n ditt CV från personuppgifter.</li>
         <li style="margin-bottom: 8px;"><b>Data:</b> Jobben uppdateras varje natt (via en snapshot från Jobstream API).</li>
@@ -341,7 +341,10 @@ if st.session_state.step == "AWAITING_LOCATION":
 # ==========================================
 if st.session_state.step == "SEARCHING":
     model = load_embedding_model()
-    index, metadata = load_search_assets()
+    
+    # Skapar "kvittot" genom att kolla när metadata-filen senast ändrades
+    file_ts = os.path.getmtime("metadata.pkl") if os.path.exists("metadata.pkl") else 0
+    index, metadata = load_search_assets(file_ts)
     
     with st.spinner("Beräknar semantisk likhet i vektordatabasen..."):
         
