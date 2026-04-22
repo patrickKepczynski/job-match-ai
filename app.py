@@ -273,7 +273,7 @@ if "user_data" not in st.session_state:
 # ==========================================
 # 5. ANVÄNDARGRÄNSSNITT (FRONTEND)
 # ==========================================
-st.markdown("<h1 style='text-align: center; color: #ffffff;'>AI Karriär-Agent 🤖</h1>", unsafe_allow_html=True)
+st.markdown("<h1 style='text-align: center; color: #ffffff;'>AI-driven jobbmatchning 🤖</h1>", unsafe_allow_html=True)
 
 # Presentation av systemets arkitektur och begränsningar (Endast synligt vid start)
 if st.session_state.step == "AWAITING_CV":
