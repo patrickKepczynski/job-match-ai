@@ -319,7 +319,7 @@ if st.session_state.step == "AWAITING_CV":
             uploaded_file = st.file_uploader("", type="pdf")
             
     if uploaded_file:
-        with st.spinner("Initierar datatvätt och profilanalys..."):
+        with st.spinner("Tar bort dina personliga uppgifter och analyserar din erfarenhet och kompetens..."):
             raw_text = extract_text_from_pdf(uploaded_file)
             ai_data = anonymize_and_extract(raw_text)
             st.session_state.user_data.update(ai_data)
@@ -360,7 +360,7 @@ if st.session_state.step == "AWAITING_LOCATION":
 # ==========================================
 if st.session_state.step == "SEARCHING":
     
-    with st.spinner("Beräknar semantisk likhet i vektordatabasen..."):
+    with st.spinner("Matchar din profil mot relevanta jobb..."):
         
         # 1. Omvandla profil till vektor (Prefix 'query: ' krävs för E5-modellen)
         cv_query = f"query: {st.session_state.user_data['anonymized_profile']}"
