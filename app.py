@@ -1,5 +1,6 @@
 import os
 import re
+import gc
 import time
 import json
 import pickle
@@ -120,7 +121,22 @@ def download_data_from_azure():
 
 # --- KÖR NEDLADDNINGEN INNAN MODELLERNA LADDAS IN ---
 # Detta garanterar att filerna finns på plats när cache-funktionen nedan anropas
+# 1. Kolla om vi behöver ladda ner från Azure (Körs alltid först)
 download_data_from_azure()
+
+# 2. Skapa kvitto och hantera minnet
+file_ts = os.path.getmtime("metadata.pkl") if os.path.exists("metadata.pkl") else 0
+
+if "last_ts" in st.session_state and st.session_state.last_ts != file_ts:
+    st.cache_resource.clear() # Rensar Streamlits cache
+    gc.collect()               # Tvingar Python att städa RAM-minnet direkt
+    st.toast("Databasen uppdaterad i minnet!", icon="🧹")
+
+st.session_state.last_ts = file_ts
+
+# 3. Ladda in tunga assets direkt (Nu ser roboten detta!)
+model_ai = load_embedding_model()
+index, metadata = load_search_assets(file_ts)
 
 @st.cache_resource
 def load_embedding_model():
@@ -292,9 +308,6 @@ if st.session_state.step == "AWAITING_CV":
     
     # Hämta storlek på dataset för att visa systemets kapacitet
     try:
-        # Vi måste räkna ut tidsstämpeln även här för att funktionen ska svara
-        temp_ts = os.path.getmtime("metadata.pkl") if os.path.exists("metadata.pkl") else 0
-        _, metadata = load_search_assets(temp_ts) 
         job_count = f"{len(metadata):,}".replace(",", " ")
     except:
         job_count = "tusentals"
@@ -342,29 +355,13 @@ if st.session_state.step == "AWAITING_LOCATION":
 # 6. SÖKMOTOR & RAG-PIPELINE (Retrieval-Augmented Generation)
 # ==========================================
 if st.session_state.step == "SEARCHING":
-    model = load_embedding_model()
-    
-    # Skapar "kvittot" genom att kolla när metadata-filen senast ändrades
-    file_ts = os.path.getmtime("metadata.pkl") if os.path.exists("metadata.pkl") else 0
-    
-    # Vi kollar om vi redan har en tidsstämpel sparad och om den skiljer sig från filen på disken
-    if "last_ts" in st.session_state and st.session_state.last_ts != file_ts:
-        # Om filen är ny (t.ex. efter uppdatering från Azure/GitHub):
-        st.cache_resource.clear()  # Tömmer Streamlits interna cache så att vi tvingas ladda om indexet och metadatan med den nya filen
-        import gc
-        gc.collect()               # Tvingar Python att frigöra dött minne direkt
-        st.toast("Uppdaterar databas i minnet...", icon="🧹")
-
-    # Spara den nuvarande tidsstämpeln i sessionen
-    st.session_state.last_ts = file_ts
-    
-    index, metadata = load_search_assets(file_ts)
     
     with st.spinner("Beräknar semantisk likhet i vektordatabasen..."):
         
         # 1. Omvandla profil till vektor (Prefix 'query: ' krävs för E5-modellen)
         cv_query = f"query: {st.session_state.user_data['anonymized_profile']}"
-        cv_emb = model.encode([cv_query]).astype('float32')
+        # FIX: Här använder vi model_ai som vi laddade in högst upp i filen!
+        cv_emb = model_ai.encode([cv_query]).astype('float32') 
         
         # 2. Utför K-Nearest Neighbors (KNN) sökning i FAISS-index
         D, I = index.search(cv_emb, 2000)
