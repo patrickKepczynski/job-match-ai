@@ -282,8 +282,8 @@ if st.session_state.step == "AWAITING_CV":
 <p style="margin-top: 0;"><b>En datadriven AI-motor för smart jobbmatchning.</b></p>
 <p>Denna applikation analyserar CV:n med semantisk AI för att identifiera relevanta jobb baserat på faktisk innebörd – inte enbart nyckelord. Istället för traditionell sökning omvandlas varje CV till en strukturerad kompetensprofil som matchas mot aktuella jobbannonser från Arbetsförmedlingen.</p>
 <ul style="margin-top: 15px; margin-bottom: 15px; padding-left: 20px;">
-<li style="margin-bottom: 8px;"><b>Match Score (%):</b> Beräknas baserat på semantisk likhet mellan CV och jobbannonser.</li>
-<li style="margin-bottom: 8px;"><b>Why you match:</b> Transparent förklaring av varför ett specifikt jobb rekommenderas.</li>
+<li style="margin-bottom: 8px;"><b>Matchningsgrad (%):</b> Beräknas baserat på semantisk likhet mellan CV och jobbannonser.</li>
+<li style="margin-bottom: 8px;"><b>Varför matchar jobbet:</b> Transparent förklaring av varför ett specifikt jobb rekommenderas.</li>
 <li style="margin-bottom: 8px;"><b>Datapipeline:</b> Automatiserad synk av nya jobbannonser med dagliga uppdateringar.</li>
 <li style="margin-bottom: 8px;"><b>Integritet:</b> Persondata anonymiseras innan analys enligt privacy-by-design-principer.</li>
 </ul>
