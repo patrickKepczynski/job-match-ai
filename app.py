@@ -264,13 +264,13 @@ st.markdown("<h1 style='text-align: center; color: #ffffff;'>AI Karriär-Agent �
 if st.session_state.step == "AWAITING_CV":
     intro_html = """
 <div style="background-color: rgba(0, 0, 0, 0.2); padding: 25px; border-radius: 12px; color: #ffffff; font-size: 15px; line-height: 1.6; margin-bottom: 30px;">
-    <p style="margin-top: 0;"><b>Här används AI för att "läsa" och förstå innehållet i ditt CV.</b></p>
-    <p>Istället för att du ska behöva söka på exakta nyckelord för att hitta matchande jobb, översätter AI:n din profil till ett matematiskt mönster. Den letar sedan igenom Platsbankens lediga tjänster för att hitta de annonser vars innehåll är mest likt dina erfarenheter och kompetenser.</p>
+    <p style="margin-top: 0;"><b>Här används avancerad semantisk AI för att tolka kontexten i din yrkesprofil.</b></p>
+    <p>Till skillnad från traditionella sökverktyg som bara letar efter exakta nyckelord, transformerar denna motor ditt CV till en multidimensionell digital profil. Genom molnbaserad intelligens matchas sedan din unika kompetens mot tiotusentals aktuella annonser från Platsbanken baserat på innebörd och relevans snarare än enskilda ord.</p>
     <ul style="margin-top: 15px; margin-bottom: 15px; padding-left: 20px;">
-        <li style="margin-bottom: 8px;"><b>Integritet:</b> Innan sökningen görs, "tvättar" AI:n ditt CV från personuppgifter.</li>
-        <li style="margin-bottom: 8px;"><b>Data:</b> Jobben uppdateras varje natt (via en snapshot från Jobstream API).</li>
-        <li style="margin-bottom: 8px;"><b>Begränsningar:</b> AI:n är inte felfri. Den kan ibland övertolka nischade termer eller ha svårt med väldigt avancerade CV-layouter.</li>
-        <li><b>Kvalitet in = Kvalitet ut:</b> Ett utförligt CV med mycket branschtext ger betydligt starkare och mer precisa matchningar än ett kortfattat CV.</li>
+        <li style="margin-bottom: 8px;"><b>Integritet:</b> Systemet innehåller en automatiserad motor för datatvätt som anonymiserar personuppgifter innan analysen påbörjas.</li>
+        <li style="margin-bottom: 8px;"><b>Data:</b> Applikationen är integrerad med en automatiserad molnpipeline som synkroniserar färska jobbannonser varje natt.</li>
+        <li style="margin-bottom: 8px;"><b>Precision:</b> Algoritmen är optimerad för branschspecifik text, men kan ha utmaningar med extremt komplexa grafiska layouter i PDF-filer.</li>
+        <li><b>Datadriven matchning:</b> Precisionen i resultatet styrs av den kontextuella bredden i ditt CV; mer detaljerad erfarenhet ger en skarpare träffbild.</li>
     </ul>
     <p style="margin-bottom: 0;">Om AI:n inte kan hitta någon ort i CV:t, kommer den att fråga dig om vilken stad du söker jobb i. Den är testad på svenska ortsnamn och fungerar bäst med större städer. Svara gärna med en större stad i närheten av där du bor, så får du fler och bättre träffar (t.ex. <i>"Göteborg"</i> istället för <i>"Kungsbacka"</i>).</p>
 </div>
