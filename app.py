@@ -187,32 +187,34 @@ def ask_gemini_safe(prompt, model_name="gemini-3.1-flash-lite-preview", max_retr
                 return None
 
 def get_nearby_locations(city):
-    # Vi uppdaterar prompten så den ber om ett korrekt JSON-format istället för kommatecken
     prompt = f"""
-    Lista alla relevanta kommuner och större stadsdelar inom cirka 60 minuters enkel pendlingsresa med kollektivtrafik från {city} (Sverige). 
-    VIKTIGT: Om staden ligger i närheten av en storstad (t.ex. om man söker från Södertälje), MÅSTE storstaden och dess centrala stadsdelar inkluderas i listan!
+    Lista alla relevanta kommuner och större stadsdelar inom cirka 60 minuters pendlingsresa från {city}. 
     Svara ENDAST i detta JSON-format:
     {{
-        "cities": ["stad1", "stad2", "stad3"]
+        "municipalities": ["Kommun 1", "Kommun 2"],
+        "neighborhoods": ["Stadsdel 1", "Stadsdel 2"]
     }}
     """
     res = ask_gemini_safe(prompt)
-
     try:
         if res:
-            # Nu kan vi tolka JSON-svaret precis som vi gör med CV:t
             data = json.loads(res)
-            generated_cities = data.get("cities", [])
+            muni = [c.strip().lower() for c in data.get("municipalities", []) if c.strip()]
+            # Säkerställ att startstaden alltid är med i kommunlistan
+            if city.lower() not in muni:
+                muni.insert(0, city.lower())
             
-            # Sätter ihop originalstaden med den genererade listan och gör allt till små bokstäver
-            expanded_list = [city.strip().lower()] + [c.strip().lower() for c in generated_cities if c.strip()]
-            return list(set(expanded_list))
+            neigh = [c.strip().lower() for c in data.get("neighborhoods", []) if c.strip()]
             
+            return {
+                "display": muni,               # Det som syns i appen
+                "search": list(set(muni + neigh)) # Allt som används i sökningen
+            }
     except Exception as e:
-        print(f"JSON Parsing Error för orter:\n{res}")
+        print(f"JSON Parsing Error för orter: {e}")
     
-    # Fallback om AI:n mot förmodan kraschar: Sök bara på originalstaden
-    return [city.lower()]
+    # Fallback om något går fel
+    return {"display": [city.lower()], "search": [city.lower()]}
 
 def extract_text_from_pdf(file):
     # Extraherar råtext från en uppladdad PDF-fil.
@@ -341,9 +343,14 @@ if st.session_state.step == "AWAITING_LOCATION":
         st.session_state.messages.append({"role": "user", "content": prompt})
         
         with st.spinner("Beräknar pendlingsradie och närliggande orter..."):
-            cities = get_nearby_locations(prompt)
-            st.session_state.user_data["target_cities"] = cities
-            st.session_state.messages.append({"role": "assistant", "content": f"Initierar sökning inom klustret: {', '.join(cities)}."})
+            # 1. Hämta den nya strukturen (med display och search)
+            location_info = get_nearby_locations(prompt)
+            st.session_state.user_data["target_cities"] = location_info
+            
+            # 2. Plocka ut bara kommunerna ("display") för att visa snyggt i chatten
+            display_cities = location_info.get("display", [prompt])
+            
+            st.session_state.messages.append({"role": "assistant", "content": f"Initierar sökning inom klustret: {', '.join(display_cities).title()}."})
             st.session_state.step = "SEARCHING"
             st.rerun()
 
@@ -369,25 +376,24 @@ if st.session_state.step == "SEARCHING":
         candidates['match_score'] = ((1 - (candidates['distance'] / 2)) * 100).clip(0, 100).round(0).astype(int)
         
         # 4. Geografisk Hard-Filtering (Kombinerar kolumnsök och fritextsök i annonsen)
-        target_cities = [c for c in st.session_state.user_data["target_cities"] if c.strip()]
+        loc_data = st.session_state.user_data.get("target_cities", {"display": [], "search": []})
 
-        # --- TILLFÄLLIG FELSÖKNING ---
-        st.info(f"🔍 Letar efter jobb i: {', '.join(target_cities).title()}")
-        # -----------------------------
+        # --- VISNING I APPEN ---
+        st.info(f"🔍 Letar efter jobb i: {', '.join(loc_data['display']).title()}")
         
-        # Vi lägger till re.escape() för att neutralisera eventuella specialtecken från AI:n
-        location_pattern = '|'.join([re.escape(c) for c in target_cities])
+        # --- LOGIK FÖR BAKGRUNDSSÖKNING ---
+        target_search_list = [c for c in loc_data["search"] if c.strip()]
+        location_pattern = '|'.join([re.escape(c) for c in target_search_list])
         
         is_missing_municipality = candidates['workplace_address_municipality'].isna() | (candidates['workplace_address_municipality'] == "")
         
-        # Vi lägger till regex=True för att vara tydliga mot Pandas och slippa framtida varningar
         mentions_city = (
             candidates['headline'].str.contains(location_pattern, case=False, na=False, regex=True) |
             candidates['description_text'].str.contains(location_pattern, case=False, na=False, regex=True)
         )
         
         matches = candidates[
-            (candidates['workplace_address_municipality'].str.lower().isin(target_cities)) |
+            (candidates['workplace_address_municipality'].str.lower().isin(target_search_list)) |
             (is_missing_municipality & mentions_city)
         ].head(100)
 
