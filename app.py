@@ -106,16 +106,16 @@ def download_data_from_azure():
             
             # Om vi saknar filen eller har raderat den gamla -> Ladda ner
             if should_download:
-                with st.spinner(f"Hämtar dagens uppdatering av {file_name} från Azure..."):
+                with st.spinner(f"Hämtar dagens uppdatering från Platsbanken..."):
                     blob_client = blob_service_client.get_blob_client(container=container_name, blob=file_name)
                     with open(file_name, "wb") as download_file:
                         download_file.write(blob_client.download_blob().readall())
                 
                 # Diskret notis som försvinner (inga permanenta gröna rutor!)
-                st.toast(f"✅ {file_name} är uppdaterad!", icon="🔄")
+                st.toast(f"✅ Jobbannonserna är uppdaterade!", icon="🔄")
                 
     except Exception as e:
-        st.error(f"Kunde inte hämta data från Azure. Fel: {e}")
+        st.error(f"Kunde inte hämta data från Platsbanken. Fel: {e}")
         st.stop() # Stoppar körningen snyggt om Azure skulle ligga nere
 
 # --- KÖR NEDLADDNINGEN INNAN MODELLERNA LADDAS IN ---
@@ -292,10 +292,12 @@ if st.session_state.step == "AWAITING_CV":
     
     # Hämta storlek på dataset för att visa systemets kapacitet
     try:
-        _, metadata = load_search_assets() 
+        # Vi måste räkna ut tidsstämpeln även här för att funktionen ska svara
+        temp_ts = os.path.getmtime("metadata.pkl") if os.path.exists("metadata.pkl") else 0
+        _, metadata = load_search_assets(temp_ts) 
         job_count = f"{len(metadata):,}".replace(",", " ")
     except:
-        job_count = "tusentals" 
+        job_count = "tusentals"
 
     spacer_left, center_upload, spacer_right = st.columns([1, 2, 1])
     with center_upload:
