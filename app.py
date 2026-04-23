@@ -315,7 +315,7 @@ if "user_data" not in st.session_state:
 # ==========================================
 # 5. ANVÄNDARGRÄNSSNITT (FRONTEND)
 # ==========================================
-st.markdown("<h1 style='text-align: center; color: #ffffff;'>AI-driven jobbmatchning 🤖</h1>", unsafe_allow_html=True)
+st.markdown("<h1 style='text-align: center; color: #ffffcc;'>AI-driven jobbmatchning 🤖</h1>", unsafe_allow_html=True)
 
 # Centraliserad knapp för systeminformation (Dialog-trigg).
 # Ersätter den tidigare statiska beskrivningstexten för en renare och mer fokuserad startvy.
