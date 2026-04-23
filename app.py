@@ -65,31 +65,32 @@ st.markdown("""
     /* ---------------------------------------------------- */
     /* STIL FÖR INFO-KNAPPEN (Mobil & Desktop)              */
     /* ---------------------------------------------------- */
-    /* Behållaren använder Flexbox för att tvinga knappen till exakt mitten */
-    div[data-testid="stButton"] {
+    
+    /* Vi säger åt Streamlits yttre rad att centrera om den innehåller en knapp */
+    div.element-container:has(div.stButton) {
         display: flex !important;
         justify-content: center !important;
         width: 100% !important;
     }
 
-    /* Knappen behåller din valda färg och storlek */
-    div[data-testid="stButton"] button {
+    /* Stil för själva knappen */
+    div.stButton button {
         background-color: #0b3b60 !important;
         border: 1px solid rgba(255, 255, 255, 0.2) !important;
         color: #ffffff !important;
         padding: 0.4rem 2rem !important; 
-        width: auto !important; /* Låter knappen vara exakt så bred som texten */
+        width: max-content !important; /* Gör den exakt så bred som texten */
         border-radius: 8px !important;
         transition: all 0.3s ease !important;
     }
 
-    div[data-testid="stButton"] button:hover {
+    div.stButton button:hover {
         background-color: #115386 !important; 
         border-color: #4da3ff !important;
         color: #ffffff !important;
     }
 
-    div[data-testid="stButton"] button:focus:not(:active) {
+    div.stButton button:focus:not(:active) {
         border-color: #4da3ff !important;
         color: #ffffff !important;
         box-shadow: none !important;
