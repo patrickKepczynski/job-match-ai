@@ -79,18 +79,20 @@ st.markdown("""
         width: 100% !important;
     }
 
-    /* Själva knappen - tvingas till mitten med margin: auto */
+    /* MAGIN: Vi använder Flexbox på behållaren för att tvinga centrering */
+    div.stButton {
+        display: flex !important;
+        justify-content: center !important;
+        width: 100% !important;
+    }
+
+    /* Själva knappen - nu slipper vi använda "margin: auto" */
     div.stButton button {
         background-color: #0b3b60 !important;
         border: 1px solid rgba(255, 255, 255, 0.2) !important;
         color: #ffffff !important;
         padding: 0.4rem 2rem !important; 
-        
-        /* MAGIN: Dessa två rader centrerar en liten knapp inuti en bred kolumn */
-        display: block !important; 
-        margin: 0 auto !important; 
-        
-        width: max-content !important; /* Håller knappen anpassad till texten */
+        width: max-content !important; /* Håller knappen exakt anpassad till texten */
         border-radius: 8px !important;
         transition: all 0.3s ease !important;
     }
