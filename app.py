@@ -62,34 +62,21 @@ st.markdown("""
         border-radius: 8px !important;
     }
             
-    /* Ser till att Streamlits yttre knapp-behållare tillåter centrering */
-    div[data-testid="stButton"] {
-        text-align: center !important;
-        width: 100% !important;
-        margin-bottom: 20px !important;
-    }
-
-    /* Stil för själva knappen */
     div[data-testid="stButton"] button {
         background-color: #0b3b60 !important;
         border: 1px solid rgba(255, 255, 255, 0.2) !important;
         color: #ffffff !important;
-        padding: 0.4rem 1rem !important; /* MINSKAD PADDING: Från 2rem till 1rem för att göra knappen tajtare */
-        width: max-content !important; 
-        display: block !important; /* Krävs för att margin auto ska fungera */
-        margin: 0 auto !important; /* MAGIN: Detta tvingar knappen till exakt mitten oavsett vad Streamlit gör */
+        padding: 0.2rem 0.5rem !important; /* EXTREMT LITEN PADDING */
         border-radius: 8px !important;
         transition: all 0.3s ease !important;
     }
 
-    /* Hover-effekt (Lite ljusare blå) */
     div[data-testid="stButton"] button:hover {
         background-color: #115386 !important; 
         border-color: #4da3ff !important;
         color: #ffffff !important;
     }
 
-    /* Fokus-effekt (Tar bort röda ramar) */
     div[data-testid="stButton"] button:focus:not(:active) {
         border-color: #4da3ff !important;
         color: #ffffff !important;
@@ -329,10 +316,12 @@ if "user_data" not in st.session_state:
 # ==========================================
 st.markdown("<h1 style='text-align: center; color: #f1cf0e;'>AI-driven jobbmatchning 🤖</h1>", unsafe_allow_html=True)
 
-# Centraliserad knapp för systeminformation.
-# CSS-koden hanterar nu både den mörkblå färgen, padding och perfekt centrering.
-if st.button("ℹ️ Hur funkar det?"):
-    show_how_it_works()
+# Centrerar knappen med hjälp av en extremt snäv mittenkolumn.
+# [5, 2, 5] gör att knappen bara får ta upp exakt så mycket plats som behövs.
+spacer_l, center_btn, spacer_r = st.columns([5, 2, 5])
+with center_btn:
+    if st.button("ℹ️ Hur funkar det?", use_container_width=True):
+        show_how_it_works()
 
 # Renderar sparad chatthistorik
 for msg in st.session_state.messages:
