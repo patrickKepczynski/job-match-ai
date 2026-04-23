@@ -22,6 +22,13 @@ st.set_page_config(page_title="AI-driven jobbmatchning", page_icon="🤖", layou
 
 st.markdown("""
     <style>
+            
+    /* Kapar topp-paddingen på hela sidan med 50% */
+    .block-container {
+        padding-top: 3rem !important;
+        padding-bottom: 1rem !important;
+    }
+        
     /* Global bakgrundsfärg för applikationen */
     .stApp, .stMain, [data-testid="stAppViewMain"] {
         background-color: #134a57 !important;
