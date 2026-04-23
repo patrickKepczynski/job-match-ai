@@ -259,6 +259,26 @@ def anonymize_and_extract(cv_text):
         return {"anonymized_profile": "Kunde inte anonymisera", "target_field": "Okänt yrke", "target_city": "", "experience_level": "Okänd", "keywords": []}
 
 
+@st.dialog("Hur funkar det?")
+def show_how_it_works():
+
+    #Pedagogisk popup-modal som förklarar systemets arkitektur för slutanvändaren.
+    #Använder @st.dialog för att skapa en ren användarupplevelse utan att störa appens huvudflöde.
+    # HTML-innehåll för systembeskrivning. Notera: Ingen indentering för att undvika kodblocks-buggen.
+
+    intro_html = """<div style="background-color: rgba(0, 0, 0, 0.2); padding: 25px; border-radius: 12px; color: #ffffff; font-size: 15px; line-height: 1.6;">
+<p style="margin-top: 0;"><b>En datadriven AI-motor för smart jobbmatchning.</b></p>
+<p>Denna applikation analyserar CV:n med semantisk AI för att identifiera relevanta jobb baserat på faktisk innebörd – inte enbart nyckelord.</p>
+<ul style="margin-top: 15px; margin-bottom: 15px; padding-left: 20px;">
+<li style="margin-bottom: 8px;"><b>Matchningsgrad (%):</b> Beräknas via avancerad vektor-likhet mellan profil och annons.</li>
+<li style="margin-bottom: 8px;"><b>Varför matchar jobbet:</b> Transparent motivering genererad av LLM (Large Language Model).</li>
+<li style="margin-bottom: 8px;"><b>Datapipeline:</b> Automatiserad synkronisering mot Platsbanken för dagsfärska annonser.</li>
+<li style="margin-bottom: 8px;"><b>Integritet:</b> Persondata anonymiseras genom lokal bearbetning före analys.</li>
+</ul>
+<p style="margin-bottom: 0;">Målet är att effektivisera jobbsökandet genom semantisk förståelse av faktisk kompetens.</p>
+</div>"""
+    st.markdown(intro_html, unsafe_allow_html=True)
+
 # ==========================================
 # 4. TILLSTÅNDSHANTERING (SESSION STATE)
 # ==========================================
@@ -275,24 +295,12 @@ if "user_data" not in st.session_state:
 # ==========================================
 st.markdown("<h1 style='text-align: center; color: #ffffff;'>AI-driven jobbmatchning 🤖</h1>", unsafe_allow_html=True)
 
-# Presentation av systemets arkitektur och begränsningar (Endast synligt vid start)
-if st.session_state.step == "AWAITING_CV":
-    # VIKTIGT: ALL text måste ligga slickad mot vänsterkanten för att undvika kodblock!
-    intro_html = """<div style="background-color: rgba(0, 0, 0, 0.2); padding: 25px; border-radius: 12px; color: #ffffff; font-size: 15px; line-height: 1.6; margin-bottom: 30px;">
-<p style="margin-top: 0;"><b>En datadriven AI-motor för smart jobbmatchning.</b></p>
-<p>Denna applikation analyserar CV:n med semantisk AI för att identifiera relevanta jobb baserat på faktisk innebörd – inte enbart nyckelord. Istället för traditionell sökning omvandlas varje CV till en strukturerad kompetensprofil som matchas mot aktuella jobbannonser från Arbetsförmedlingen.</p>
-<ul style="margin-top: 15px; margin-bottom: 15px; padding-left: 20px;">
-<li style="margin-bottom: 8px;"><b>Matchningsgrad (%):</b> Beräknas baserat på semantisk likhet mellan CV och jobbannonser.</li>
-<li style="margin-bottom: 8px;"><b>Varför matchar jobbet:</b> Transparent förklaring av varför ett specifikt jobb rekommenderas.</li>
-<li style="margin-bottom: 8px;"><b>Datapipeline:</b> Automatiserad synk av nya jobbannonser med dagliga uppdateringar.</li>
-<li style="margin-bottom: 8px;"><b>Integritet:</b> Persondata anonymiseras innan analys enligt privacy-by-design-principer.</li>
-</ul>
-<p style="margin-bottom: 0;">Tekniskt bygger systemet på NLP och embeddings för att förstå kontext i text, samt på en strukturerad pipeline som omvandlar ostrukturerad CV-data till en analyserbar kompetensmodell. Målet är att minska ineffektiv jobbsökning genom att ersätta keyword-baserade system med semantisk förståelse av faktisk kompetens.</p>
-</div>"""
-
-    spacer_l, center_intro, spacer_r = st.columns([1, 4, 1])
-    with center_intro:
-        st.markdown(intro_html, unsafe_allow_html=True)
+# Centraliserad knapp för systeminformation (Dialog-trigg).
+# Ersätter den tidigare statiska beskrivningstexten för en renare och mer fokuserad startvy.
+spacer_l, center_btn, spacer_r = st.columns([1, 4, 1])
+with center_btn:
+    if st.button("ℹ️ Hur funkar det?", use_container_width=True):
+        show_how_it_works()
 
 # Renderar sparad chatthistorik
 for msg in st.session_state.messages:
