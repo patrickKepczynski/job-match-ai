@@ -417,8 +417,15 @@ if st.session_state.step == "SEARCHING":
     with st.spinner("Matchar din profil mot relevanta jobb..."):
         
         # 1. Omvandla profil till vektor (Prefix 'query: ' krävs för E5-modellen)
-        cv_query = f"query: Yrkesfält: {st.session_state.user_data['target_field']}. Profil: {st.session_state.user_data['anonymized_profile']}"
-        # FIX: Här använder vi model_ai som vi laddade in högst upp i filen!
+        # DYNAMISK SÖKNING: Använder användarens profil och yrkesfält utan hårdkodning
+        target_field = st.session_state.user_data.get('target_field', 'relevant yrkesroll')
+        experience = st.session_state.user_data.get('experience_level', 'Professional')
+        keywords = ", ".join(st.session_state.user_data.get('keywords', []))
+        
+        # Vi skapar en söksträng som prioriterar yrkesfält och erfarenhetsnivå
+        cv_query = f"query: Söker jobb som {experience} inom {target_field}. Nyckelkompetenser: {keywords}."
+
+        # Här använder vi model_ai som vi laddade in högst upp i filen!
         cv_emb = model_ai.encode([cv_query]).astype('float32') 
         
         # 2. Utför K-Nearest Neighbors (KNN) sökning i FAISS-index
