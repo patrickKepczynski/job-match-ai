@@ -9,7 +9,16 @@ venv/
 env/
 
 # Hemligheter och inställningar
-.streamlit/
+
+
+# Ignorera hela mappen .streamlit som standard
+.streamlit/*
+
+# Men gör ett undantag för config.toml
+!.streamlit/config.toml
+
+# Se till att secrets.toml fortfarande är strikt ignorerad (viktigt!)
+.streamlit/secrets.toml
 .env
 
 # Tunga datafiler (Dessa sköter Fabric via Spår A)
