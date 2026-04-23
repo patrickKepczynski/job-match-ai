@@ -349,6 +349,11 @@ if st.session_state.step == "AWAITING_CV":
             st.markdown(f"<h3 style='color: #ffffff; margin-top: 0;'> Få en skräddarsydd matchning mot {job_count} lediga jobb på Platsbanken</h3>", unsafe_allow_html=True)
             st.markdown("<div style='color: #ffffff; font-size: 14px; margin-bottom: 15px;'>📄 Ladda upp ditt CV i PDF-format så initieras AI-matchningen.</div>", unsafe_allow_html=True)
             uploaded_file = st.file_uploader("", type="pdf")
+
+            if file_ts > 0:
+                # Konverterar tidsstämpeln till ett snyggt format (ÅÅÅÅ-MM-DD)
+                update_date = datetime.datetime.fromtimestamp(file_ts).strftime('%Y-%m-%d')
+                st.markdown(f"<div style='color: #ffffff; font-size: 14px; font-style: italic; text-align: center; margin-top: 5px;'>Jobbannonser uppdaterade: {update_date}</div>", unsafe_allow_html=True)
             
     if uploaded_file:
         with st.spinner("Tar bort dina personliga uppgifter och analyserar din erfarenhet samt kompetens..."):
