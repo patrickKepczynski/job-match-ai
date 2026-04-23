@@ -62,8 +62,8 @@ st.markdown("""
         border-radius: 8px !important;
     }
             
-    /* Centrerar knappen över hela sidan */
-    div.stButton {
+    /* Centrerar knappen över hela sidan med Streamlits interna ID */
+    div[data-testid="stButton"] {
         display: flex !important;
         justify-content: center !important;
         width: 100% !important;
@@ -71,28 +71,29 @@ st.markdown("""
     }
 
     /* Stil för själva knappen (Mörkblå och anpassad bredd) */
-    div.stButton > button {
+    div[data-testid="stButton"] button {
         background-color: #0b3b60 !important; /* Mörkblå bakgrund från start */
         border: 1px solid rgba(255, 255, 255, 0.2) !important;
         color: #ffffff !important;
-        padding: 0.5rem 2rem !important; /* Ger ett snyggt mellanrum runt texten */
-        width: auto !important; /* Tvingar knappen att "krama" texten */
+        padding: 0.5rem 2rem !important; 
+        width: max-content !important; /* Tvingar knappen att vara exakt lika bred som texten + padding */
         border-radius: 8px !important;
         transition: all 0.3s ease !important;
     }
 
     /* Hover-effekt (Lite ljusare blå) */
-    div.stButton > button:hover {
+    div[data-testid="stButton"] button:hover {
         background-color: #115386 !important; 
         border-color: #4da3ff !important;
         color: #ffffff !important;
     }
 
     /* Fokus-effekt (Tar bort röda ramar) */
-    div.stButton > button:focus:not(:active) {
+    div[data-testid="stButton"] button:focus:not(:active) {
         border-color: #4da3ff !important;
         color: #ffffff !important;
         box-shadow: none !important;
+    }
     }
     </style>
     """, unsafe_allow_html=True)
