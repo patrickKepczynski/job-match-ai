@@ -466,18 +466,20 @@ if st.session_state.step == "SEARCHING":
             exp_level = st.session_state.user_data.get('experience_level', 'Okänd')
 
             rank_prompt = f"""
-            Du agerar som en objektiv utvärderare. Baserat på profil: {st.session_state.user_data['anonymized_profile']}, välj ut de absolut bästa jobben (max 15).
-            Kandidatnivå: {exp_level}.
-
-            Viktigt: Tilltala användaren direkt i du-form (använd "du", "dig", "din") i din motivering. Undvik att skriva "kandidaten".
-
-            KATEGORISERA VARJE JOBB ENLIGT FÖLJANDE MATRIS:
-            - "MATCH": Passar din nuvarande tekniska och professionella nivå.
-            - "STRETCH": Seniora roller (5+ år) som matchar din domän men kräver mer erfarenhet.
-
-            Returnera EXAKT ett JSON-objekt enligt formatet nedan (Använd ID från kontexten): 
-            [ {{ "id": "ID_FRÅN_LISTAN", "category": "MATCH", "reason": "Din personliga motivering till varför just du passar för detta jobb." }} ]
+            Du är en objektiv rekryteringsexpert. Din uppgift är att validera jobbannonser mot en profil.
             
+            PROFIL: {st.session_state.user_data['anonymized_profile']}
+            ERFARENHETSNIVÅ: {st.session_state.user_data.get('experience_level')}
+
+            INSTRUKTIONER:
+            1. Kontrollera annonsens "SKALL-KRAV" (obligatoriska kompetenser). Om profilen helt saknar en kritisk kompetens som krävs för rollen (t.ex. IT-säkerhetscertifieringar för en säkerhetsroll), ska du EXKLUDERA jobbet.
+            2. Kontrollera YRKESFÄLT. Om profilen söker BI/Data, inkludera inte jobb inom kundtjänst eller administration även om orten stämmer.
+            3. KATEGORISERING:
+               - "MATCH": Användaren uppfyller alla skall-krav och har rätt erfarenhetsnivå.
+               - "STRETCH": Användaren har rätt yrkesfokus men rollen kräver något mer erfarenhet (t.ex. en senior roll för en medior).
+            
+            Svara endast med JSON. Om inget jobb passar, svara [].
+
             JOBB-KANDIDATER: {jobs_context}
             """
             
