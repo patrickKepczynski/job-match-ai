@@ -72,12 +72,23 @@ st.markdown("""
         width: 100% !important;
     }
 
+    /* ---------------------------------------------------- */
+    /* STIL FÖR INFO-KNAPPEN (Mobil & Desktop)              */
+    /* ---------------------------------------------------- */
+    div[data-testid="stButton"] {
+        width: 100% !important;
+        text-align: center !important;
+        display: block !important;
+    }
+
     div[data-testid="stButton"] button {
         background-color: #0b3b60 !important;
         border: 1px solid rgba(255, 255, 255, 0.2) !important;
         color: #ffffff !important;
-        padding: 0.4rem 2rem !important; /* Ger snygg luft runt texten */
-        width: auto !important; /* Anpassar sig efter texten, inte skärmen! */
+        padding: 0.4rem 2rem !important; 
+        width: max-content !important; /* Anpassar bredden perfekt efter texten */
+        margin: 0 auto !important; /* MAGIN: Tvingar knappen till exakt mitten */
+        display: inline-block !important; /* Låter margin auto och text-align samarbeta */
         border-radius: 8px !important;
         transition: all 0.3s ease !important;
     }
