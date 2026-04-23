@@ -267,7 +267,7 @@ def anonymize_and_extract(cv_text):
     Du är en strikt rekryteringsassistent. Din uppgift är att anonymisera och sammanfatta detta CV.
     
     - TA BORT: Namn, telefonnummer, e-post, gatuadress, ålder och personnummer.
-    - BEHÅLL: Yrkesroller, arbetsuppgifter, utbildning och EXTREMT fokus på tekniska kompetenser (hard skills), specifika system, programmeringsspråk och verktyg. Ignorera personliga egenskaper som "driven" eller "lagspelare".
+    - BEHÅLL: Yrkesroller, arbetsuppgifter, utbildning, kompetenser (skills), verktyg och språk.
     - PLATS: Leta efter vilken stad/kommun personen bor i. Staden MÅSTE ligga i SVERIGE. Om staden ligger utomlands, eller saknas, lämna tomt ("").
     - ERFARENHETSNIVÅ: Bedöm erfarenhet. Svara ENDAST med: "Student/Junior", "Medior" eller "Senior".
 
@@ -429,35 +429,34 @@ if st.session_state.step == "SEARCHING":
         candidates['distance'] = D[0]
         candidates['match_score'] = ((1 - (candidates['distance'] / 2)) * 100).clip(0, 100).round(0).astype(int)
         
-        # 4. Geografisk filtrering & Semantisk kvalitetskontroll (Threshold)
+        # 4. Geografisk Hard-Filtering (Kombinerar kolumnsök och fritextsök i annonsen)
         loc_data = st.session_state.user_data.get("target_cities", {"display": [], "search": []})
-        
-        # Sätt en gräns för hur dålig en matchning får vara
-        # Detta bevarar synonymer men rensar bort orelaterade "utfyllnadsjobb"
-        MIN_MATCH_SCORE = 75 
 
+        # --- VISNING I APPEN ---
+        st.info(f"🔍 Letar efter jobb i: {', '.join(loc_data['display']).title()}")
+        
         # --- LOGIK FÖR BAKGRUNDSSÖKNING ---
         target_search_list = [c for c in loc_data["search"] if c.strip()]
         location_pattern = '|'.join([re.escape(c) for c in target_search_list])
         
         is_missing_municipality = candidates['workplace_address_municipality'].isna() | (candidates['workplace_address_municipality'] == "")
+        
         mentions_city = (
             candidates['headline'].str.contains(location_pattern, case=False, na=False, regex=True) |
             candidates['description_text'].str.contains(location_pattern, case=False, na=False, regex=True)
         )
         
-        # Filter: Rätt ort OCH tillräckligt hög semantisk matchning
-        geo_mask = (candidates['workplace_address_municipality'].str.lower().isin(target_search_list)) | (is_missing_municipality & mentions_city)
-        score_mask = candidates['match_score'] >= MIN_MATCH_SCORE
-
-        matches = candidates[geo_mask & score_mask].head(100)
+        matches = candidates[
+            (candidates['workplace_address_municipality'].str.lower().isin(target_search_list)) |
+            (is_missing_municipality & mentions_city)
+        ].head(100)
 
         # 5. LLM-as-a-Judge (Re-ranking och motivering)
         if not matches.empty:
             jobs_context = ""
-            # Begränsar till topp 15 för att optimera API-tokens och svarslatens
-            for i, (idx, row) in enumerate(matches.head(15).iterrows()):
-                jobs_context += f"\n[ID: {idx}] {row['headline']} ({row['occupation']})\n{row['description_text'][:1800]}...\n"
+            # Begränsar till topp 30 för att optimera API-tokens och svarslatens
+            for i, (idx, row) in enumerate(matches.head(30).iterrows()):
+                jobs_context += f"\n[ID: {idx}] {row['headline']} ({row['occupation']})\n{row['description_text'][:200]}...\n"
 
             exp_level = st.session_state.user_data.get('experience_level', 'Okänd')
 
