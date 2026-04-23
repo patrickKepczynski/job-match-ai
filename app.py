@@ -456,7 +456,7 @@ if st.session_state.step == "SEARCHING":
             jobs_context = ""
             # Begränsar till topp 30 för att optimera API-tokens och svarslatens
             for i, (idx, row) in enumerate(matches.head(30).iterrows()):
-                jobs_context += f"\n[ID: {idx}] {row['headline']} ({row['occupation']})\n{row['description_text'][:200]}...\n"
+                jobs_context += f"\n[ID: {idx}] {row['headline']} ({row['occupation']})\n{row['description_text'][:1800]}...\n"
 
             exp_level = st.session_state.user_data.get('experience_level', 'Okänd')
 
