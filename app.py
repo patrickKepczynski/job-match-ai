@@ -73,20 +73,24 @@ st.markdown("""
     /* STIL FÖR INFO-KNAPPEN (Mobil & Desktop)              */
     /* ---------------------------------------------------- */
     
-    /* Centrerar knappen snyggt inuti Streamlits mellersta kolumn */
+    /* Behållaren tar upp hela bredden i kolumnen */
     div.stButton {
-        display: flex !important;
-        justify-content: center !important;
+        text-align: center !important;
         width: 100% !important;
     }
 
-    /* Stil för själva knappen */
+    /* Själva knappen - tvingas till mitten med margin: auto */
     div.stButton button {
         background-color: #0b3b60 !important;
         border: 1px solid rgba(255, 255, 255, 0.2) !important;
         color: #ffffff !important;
         padding: 0.4rem 2rem !important; 
-        width: max-content !important; /* Gör den exakt så bred som texten */
+        
+        /* MAGIN: Dessa två rader centrerar en liten knapp inuti en bred kolumn */
+        display: block !important; 
+        margin: 0 auto !important; 
+        
+        width: max-content !important; /* Håller knappen anpassad till texten */
         border-radius: 8px !important;
         transition: all 0.3s ease !important;
     }
