@@ -353,7 +353,7 @@ if st.session_state.step == "AWAITING_CV":
             if file_ts > 0:
                 # Konverterar tidsstämpeln till ett snyggt format (ÅÅÅÅ-MM-DD)
                 update_date = datetime.datetime.fromtimestamp(file_ts).strftime('%Y-%m-%d')
-                st.markdown(f"<div style='color: #ffffff; font-size: 14px; font-style: italic; text-align: center; margin-top: 5px;'>Jobbannonser uppdaterade: {update_date}</div>", unsafe_allow_html=True)
+                st.markdown(f"<div style='color: #ffffff; font-size: 12px; font-style: italic; text-align: left; margin-top: 5px;'>Jobbannonser uppdaterade: {update_date}</div>", unsafe_allow_html=True)
             
     if uploaded_file:
         with st.spinner("Tar bort dina personliga uppgifter och analyserar din erfarenhet samt kompetens..."):
