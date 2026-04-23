@@ -62,21 +62,12 @@ st.markdown("""
         border-radius: 8px !important;
     }
             
-    /* Centrerar knappen genom att tvinga behållaren till full bredd */
-    div.stButton {
-        display: flex !important;
-        justify-content: center !important;
-        width: 100% !important;
-        margin: 10px 0 !important;
-    }
-
-    /* Stil för själva knappen (Anpassad bredd efter text) */
+    /* Stil för själva knappen */
     div.stButton > button {
         background-color: rgba(255, 255, 255, 0.05) !important;
         border: 1px solid rgba(255, 255, 255, 0.1) !important;
         color: #ffffff !important;
         transition: all 0.3s ease !important;
-        padding: 0.5rem 1.5rem !important; /* Ger lite luft inuti bordern */
     }
 
     /* Hover-effekt utan svart blipp */
@@ -328,9 +319,11 @@ st.markdown("<h1 style='text-align: center; color: #ffffff;'>AI-driven jobbmatch
 
 # Centraliserad knapp för systeminformation (Dialog-trigg).
 # Ersätter den tidigare statiska beskrivningstexten för en renare och mer fokuserad startvy.
-spacer_l, center_btn, spacer_r = st.columns([1, 4, 1])
+# Vi ändrar proportionerna! [4, 2, 4] ger en mycket smalare mittenkolumn (20% av skärmen)
+spacer_l, center_btn, spacer_r = st.columns([4, 2, 4])
 with center_btn:
-    if st.button("ℹ️ Hur funkar det?"):
+    # Sätt tillbaka use_container_width=True så att knappen fyller precis denna lilla kolumn
+    if st.button("ℹ️ Hur funkar det?", use_container_width=True):
         show_how_it_works()
 
 # Renderar sparad chatthistorik
