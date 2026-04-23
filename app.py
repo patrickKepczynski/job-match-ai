@@ -268,7 +268,7 @@ def anonymize_and_extract(cv_text):
     - TA BORT: Namn, telefonnummer, e-post, gatuadress, ålder och personnummer.
     - BEHÅLL: Yrkesroller, arbetsuppgifter, utbildning, kompetenser (skills), verktyg och språk.
     - PLATS: Leta efter vilken stad/kommun personen bor i. Staden MÅSTE ligga i SVERIGE. Om staden ligger utomlands, eller saknas, lämna tomt ("").
-    - ERFARENHETSNIVÅ: Bedöm erfarenhetsnivån SPECIFIKT för det identifierade yrkesfältet. Om personen studerar detta just nu (t.ex. söker LIA/praktik) eller nyligen har bytt karriär, MÅSTE du sätta "Student/Junior", oavsett hur lång arbetslivserfarenhet de har inom andra områden. Svara ENDAST med: "Student/Junior", "Medior" eller "Senior".
+    - ERFARENHETSNIVÅ: Bedöm erfarenhet. Svara ENDAST med: "Student/Junior", "Medior" eller "Senior".
 
     Identifiera även vilket yrkesfält som passar bäst.
     
@@ -417,16 +417,8 @@ if st.session_state.step == "SEARCHING":
     with st.spinner("Matchar din profil mot relevanta jobb..."):
         
         # 1. Omvandla profil till vektor (Prefix 'query: ' krävs för E5-modellen)
-        # DYNAMISK SÖKNING: Använder användarens profil och yrkesfält
-        target_field = st.session_state.user_data.get('target_field', 'relevant yrkesroll')
-        experience = st.session_state.user_data.get('experience_level', 'Professional')
-        keywords = ", ".join(st.session_state.user_data.get('keywords', []))
-        
-
-        # Maximerad vikt på tech-stack och yrkesfält
-        cv_query = f"query: Yrkesroll: {target_field}. Kompetenser: {keywords}. Nivå: {experience}."
-
-        # Här använder vi model_ai som vi laddade in högst upp i filen!
+        cv_query = f"query: {st.session_state.user_data['anonymized_profile']}"
+        # FIX: Här använder vi model_ai som vi laddade in högst upp i filen!
         cv_emb = model_ai.encode([cv_query]).astype('float32') 
         
         # 2. Utför K-Nearest Neighbors (KNN) sökning i FAISS-index
@@ -454,43 +446,38 @@ if st.session_state.step == "SEARCHING":
             candidates['description_text'].str.contains(location_pattern, case=False, na=False, regex=True)
         )
         
-        # Filter: Måste vara rätt ort OCH ha en hög semantisk matchning (Threshold)
-        # Vi sänker tröskeln till 65% för att fånga upp t.ex. BI-jobb för karriärbytare
-        MIN_MATCH_SCORE = 65
-        
-        geo_mask = (candidates['workplace_address_municipality'].str.lower().isin(target_search_list)) | (is_missing_municipality & mentions_city)
-        score_mask = candidates['match_score'] >= MIN_MATCH_SCORE
-
-        # Applicera filtren
-        matches = candidates[geo_mask & score_mask].head(100)
+        matches = candidates[
+            (candidates['workplace_address_municipality'].str.lower().isin(target_search_list)) |
+            (is_missing_municipality & mentions_city)
+        ].head(100)
 
         # 5. LLM-as-a-Judge (Re-ranking och motivering)
         if not matches.empty:
             jobs_context = ""
-            # Begränsar till topp 12 för minska risken för att modellen blir "trött" och missar detaljer i mitten av kontexten
-            for i, (idx, row) in enumerate(matches.head(12).iterrows()):
-                jobs_context += f"\n[ID: {idx}] {row['headline']} ({row['occupation']})\n{row['description_text'][:1200]}...\n"
+            # Begränsar till topp 30 för att optimera API-tokens och svarslatens
+            for i, (idx, row) in enumerate(matches.head(30).iterrows()):
+                jobs_context += f"\n[ID: {idx}] {row['headline']} ({row['occupation']})\n{row['description_text'][:200]}...\n"
 
             exp_level = st.session_state.user_data.get('experience_level', 'Okänd')
 
             rank_prompt = f"""
-            Du är en strikt rekryteringsexpert. Din uppgift är att validera jobbannonser mot en profil.
-            MÅL-YRKESFÄLT: {st.session_state.user_data.get('target_field')}
-            NIVÅ: {st.session_state.user_data.get('experience_level')}
+            Du agerar som en objektiv utvärderare. Baserat på profil: {st.session_state.user_data['anonymized_profile']}, välj ut de absolut bästa jobben (max 15).
+            Kandidatnivå: {exp_level}.
 
-            INSTRUKTIONER FÖR VALIDERING:
-            1. YRKESFÄLTET ÄR ABSOLUT: Godkänn ENDAST jobb som direkt tillhör {st.session_state.user_data.get('target_field')} (t.ex. BI, Dataanalys, Data Engineer). KASTA BORT roller inom testning (QA/Automationstestare) och IT-support.
-            2. KOMPETENS FÖRE ERFARENHET: Om profilen är Junior/Student men har relevant teknisk kompetens (t.ex. SQL, Python, Power BI), och jobbet kräver max 2 års erfarenhet, MÅSTE du godkänna det som "STRETCH".
-            3. SKALL-KRAV: Exkludera endast jobb som är uttalat Seniora (5+ år) eller som kräver en helt annan teknisk grund (t.ex. C++ eller Nätverksteknik).
-            4. Om inget jobb passar in på ovanstående, svara med en tom lista [].
+            Viktigt: Tilltala användaren direkt i du-form (använd "du", "dig", "din") i din motivering. Undvik att skriva "kandidaten".
 
-            Svara ENDAST med JSON: [ {{ "id": "ID", "category": "MATCH" eller "STRETCH", "reason": "Motivering..." }} ]
+            KATEGORISERA VARJE JOBB ENLIGT FÖLJANDE MATRIS:
+            - "MATCH": Passar din nuvarande tekniska och professionella nivå.
+            - "STRETCH": Seniora roller (5+ år) som matchar din domän men kräver mer erfarenhet.
+
+            Returnera EXAKT ett JSON-objekt enligt formatet nedan (Använd ID från kontexten): 
+            [ {{ "id": "ID_FRÅN_LISTAN", "category": "MATCH", "reason": "Din personliga motivering till varför just du passar för detta jobb." }} ]
             
             JOBB-KANDIDATER: {jobs_context}
             """
             
-            #Hög precision: Med lägre temperatur (0.2) blir AI:n en mycket strängare dörrvakt mot fel jobb.
-            res = ask_gemini_safe(rank_prompt, temp=0.2)
+            #När appen ska motivera varför du passar för de specifika jobben den har hittat, behöver den vara lite "smartare" och mer kreativ för att koppla ihop synonymer. Därför höjer vi temperaturen något.
+            res = ask_gemini_safe(rank_prompt, temp=0.5)
             
             try:
                 if res is None:
@@ -563,8 +550,7 @@ if st.session_state.step == "SEARCHING":
                                 st.markdown(f"[📍 Visa på Google Maps](https://www.google.com/maps/search/?api=1&query={map_query})")
                             
                     if valid_jobs_rendered == 0:
-                        # Om listan är tom betyder det att filtren var för hårda, inte att det är ett systemfel
-                        st.info("Inga jobb hittades som uppfyllde alla dina krav just nu. Testa att söka i en annan stad eller bredda din profil.")
+                        st.warning("Matchningsfel: Systemet kunde inte koppla LLM-referenserna mot FAISS-indexet.")
                         
             except Exception as e:
                 st.error(f"Renderingsfel. Felkod: {e}")
