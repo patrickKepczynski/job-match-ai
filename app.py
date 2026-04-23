@@ -73,26 +73,19 @@ st.markdown("""
     /* STIL FÖR INFO-KNAPPEN (Mobil & Desktop)              */
     /* ---------------------------------------------------- */
     
-    /* Behållaren tar upp hela bredden i kolumnen */
-    div.stButton {
-        text-align: center !important;
-        width: 100% !important;
-    }
-
-    /* MAGIN: Vi använder Flexbox på behållaren för att tvinga centrering */
-    div.stButton {
-        display: flex !important;
-        justify-content: center !important;
-        width: 100% !important;
-    }
-
-    /* Själva knappen - nu slipper vi använda "margin: auto" */
+    /* Behållaren är nu 100% bred tack vare Python-koden. 
+       Nu krymper vi själva knappen och centrerar den! */
     div.stButton button {
         background-color: #0b3b60 !important;
         border: 1px solid rgba(255, 255, 255, 0.2) !important;
         color: #ffffff !important;
         padding: 0.4rem 2rem !important; 
-        width: max-content !important; /* Håller knappen exakt anpassad till texten */
+        
+        /* DEN ULTIMATA LÖSNINGEN: */
+        width: max-content !important; /* Åsidosätter Streamlits 100%-bredd på knappen */
+        margin: 0 auto !important;     /* Centrerar knappen i den breda behållaren */
+        display: block !important;     /* Krävs för att margin: auto ska fungera */
+        
         border-radius: 8px !important;
         transition: all 0.3s ease !important;
     }
@@ -345,8 +338,9 @@ st.markdown("<h1 style='text-align: center; color: #f1cf0e;'>AI-driven jobbmatch
 # Vi använder samma centreringslogik [1, 2, 1] som uppladdningsrutan!
 spacer_left_btn, center_btn, spacer_right_btn = st.columns([1, 2, 1])
 with center_btn:
-    # Viktigt: Inget 'use_container_width=True', vilket hindrar den från att bli gigantisk på mobilen
-    if st.button("ℹ️ Hur funkar det?"):
+    # Vi sätter PÅ use_container_width så behållaren fyller kolumnen, 
+    # CSS:en kommer sedan krympa själva knappen inuti den.
+    if st.button("ℹ️ Hur funkar det?", use_container_width=True):
         show_how_it_works()
 
 # Renderar sparad chatthistorik
