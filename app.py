@@ -454,8 +454,8 @@ if st.session_state.step == "SEARCHING":
         # 5. LLM-as-a-Judge (Re-ranking och motivering)
         if not matches.empty:
             jobs_context = ""
-            # Begränsar till topp 30 för att optimera API-tokens och svarslatens
-            for i, (idx, row) in enumerate(matches.head(30).iterrows()):
+            # Begränsar till topp 15 för att optimera API-tokens och svarslatens
+            for i, (idx, row) in enumerate(matches.head(15).iterrows()):
                 jobs_context += f"\n[ID: {idx}] {row['headline']} ({row['occupation']})\n{row['description_text'][:1800]}...\n"
 
             exp_level = st.session_state.user_data.get('experience_level', 'Okänd')
