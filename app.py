@@ -417,13 +417,14 @@ if st.session_state.step == "SEARCHING":
     with st.spinner("Matchar din profil mot relevanta jobb..."):
         
         # 1. Omvandla profil till vektor (Prefix 'query: ' krävs för E5-modellen)
-        # DYNAMISK SÖKNING: Använder användarens profil och yrkesfält utan hårdkodning
+        # DYNAMISK SÖKNING: Använder användarens profil och yrkesfält
         target_field = st.session_state.user_data.get('target_field', 'relevant yrkesroll')
         experience = st.session_state.user_data.get('experience_level', 'Professional')
         keywords = ", ".join(st.session_state.user_data.get('keywords', []))
         
-        # Vi skapar en söksträng som prioriterar yrkesfält och erfarenhetsnivå
-        cv_query = f"query: Söker jobb som {experience} inom {target_field}. Nyckelkompetenser: {keywords}."
+
+        # Maximerad vikt på tech-stack och yrkesfält
+        cv_query = f"query: Yrkesroll: {target_field}. Kompetenser: {keywords}. Nivå: {experience}."
 
         # Här använder vi model_ai som vi laddade in högst upp i filen!
         cv_emb = model_ai.encode([cv_query]).astype('float32') 
@@ -454,8 +455,8 @@ if st.session_state.step == "SEARCHING":
         )
         
         # Filter: Måste vara rätt ort OCH ha en hög semantisk matchning (Threshold)
-        # Vi sätter 75% som krav för att slippa "utfyllnadsjobb"
-        MIN_MATCH_SCORE = 75 
+        # Vi sänker tröskeln till 65% för att fånga upp t.ex. BI-jobb för karriärbytare
+        MIN_MATCH_SCORE = 65
         
         geo_mask = (candidates['workplace_address_municipality'].str.lower().isin(target_search_list)) | (is_missing_municipality & mentions_city)
         score_mask = candidates['match_score'] >= MIN_MATCH_SCORE
@@ -473,17 +474,17 @@ if st.session_state.step == "SEARCHING":
             exp_level = st.session_state.user_data.get('experience_level', 'Okänd')
 
             rank_prompt = f"""
-            Du är en objektiv rekryteringsexpert. Din uppgift är att matcha en person mot relevanta jobb.
+            Du är en strikt rekryteringsexpert. Din uppgift är att validera jobbannonser mot en profil.
             MÅL-YRKESFÄLT: {st.session_state.user_data.get('target_field')}
             NIVÅ: {st.session_state.user_data.get('experience_level')}
 
-            INSTRUKTIONER:
-            1. Kontrollera annonsens krav mot profilen. Ta hänsyn till om användaren söker praktik (LIA) eller är junior. Om jobbet är en senior roll som kräver mångårig arbetslivserfarenhet inom {st.session_state.user_data.get('target_field')}, exkludera det. 
-            2. Matchningen måste ligga inom eller nära yrkesfältet {st.session_state.user_data.get('target_field')}. Godkänn INTE jobb inom personens äldre yrken (t.ex. försäljning eller administration) om de söker sig till en ny bransch.
-            3. För juniora roller och praktikplatser (LIA): Var tillåtande. Om profilen har teoretisk kunskap via utbildning i de system/språk som efterfrågas (t.ex. Python, SQL, PowerBI), räkna det som en godkänd matchning.
-            4. Om inga jobb passar, svara med en tom lista [].
+            INSTRUKTIONER FÖR VALIDERING:
+            1. YRKESFÄLTET ÄR ABSOLUT: Godkänn ENDAST jobb som direkt tillhör {st.session_state.user_data.get('target_field')} (t.ex. BI, Dataanalys, Data Engineer). KASTA BORT roller inom testning (QA/Automationstestare) och IT-support.
+            2. KOMPETENS FÖRE ERFARENHET: Om profilen är Junior/Student men har relevant teknisk kompetens (t.ex. SQL, Python, Power BI), och jobbet kräver max 2 års erfarenhet, MÅSTE du godkänna det som "STRETCH".
+            3. SKALL-KRAV: Exkludera endast jobb som är uttalat Seniora (5+ år) eller som kräver en helt annan teknisk grund (t.ex. C++ eller Nätverksteknik).
+            4. Om inget jobb passar in på ovanstående, svara med en tom lista [].
 
-            Svara endast med JSON: [ {{ "id": "ID", "category": "MATCH", "reason": "Motivering..." }} ]
+            Svara ENDAST med JSON: [ {{ "id": "ID", "category": "MATCH" eller "STRETCH", "reason": "Motivering..." }} ]
             
             JOBB-KANDIDATER: {jobs_context}
             """
