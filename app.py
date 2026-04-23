@@ -446,10 +446,15 @@ if st.session_state.step == "SEARCHING":
             candidates['description_text'].str.contains(location_pattern, case=False, na=False, regex=True)
         )
         
-        matches = candidates[
-            (candidates['workplace_address_municipality'].str.lower().isin(target_search_list)) |
-            (is_missing_municipality & mentions_city)
-        ].head(100)
+        # Filter: Måste vara rätt ort OCH ha en hög semantisk matchning (Threshold)
+        # Vi sätter 75% som krav för att slippa "utfyllnadsjobb"
+        MIN_MATCH_SCORE = 75 
+        
+        geo_mask = (candidates['workplace_address_municipality'].str.lower().isin(target_search_list)) | (is_missing_municipality & mentions_city)
+        score_mask = candidates['match_score'] >= MIN_MATCH_SCORE
+
+        # Applicera filtren
+        matches = candidates[geo_mask & score_mask].head(100)
 
         # 5. LLM-as-a-Judge (Re-ranking och motivering)
         if not matches.empty:
