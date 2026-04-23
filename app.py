@@ -62,39 +62,35 @@ st.markdown("""
         border-radius: 8px !important;
     }
             
-    /* Gör knappen mer minimalistisk och tar bort den svarta "blippen" */
+    /* Centrerar knappen genom att tvinga behållaren till full bredd */
+    div.stButton {
+        display: flex !important;
+        justify-content: center !important;
+        width: 100% !important;
+        margin: 10px 0 !important;
+    }
+
+    /* Stil för själva knappen (Anpassad bredd efter text) */
     div.stButton > button {
         background-color: rgba(255, 255, 255, 0.05) !important;
         border: 1px solid rgba(255, 255, 255, 0.1) !important;
         color: #ffffff !important;
         transition: all 0.3s ease !important;
+        padding: 0.5rem 1.5rem !important; /* Ger lite luft inuti bordern */
     }
 
-    /* Tar bort den svarta bakgrunden vid hover helt */
+    /* Hover-effekt utan svart blipp */
     div.stButton > button:hover {
         background-color: transparent !important; 
         border-color: #4da3ff !important;
-        color: #4da3ff !important; /* Ändrar textfärgen till accentfärg istället */
+        color: #4da3ff !important;
     }
 
-    /* Tar bort den röda/svarta ramen som Streamlit ibland lägger till vid klick */
+    /* Fokus-effekt */
     div.stButton > button:focus:not(:active) {
         border-color: #4da3ff !important;
         color: #4da3ff !important;
-    }
-            
-    /* Centrerar knappen inuti sin Streamlit-kolumn med Flexbox */
-    div.stButton {
-        display: flex;
-        justify-content: center;
-    }
-
-    /* Din befintliga kod för knappen... */
-    div.stButton > button {
-        background-color: rgba(255, 255, 255, 0.05) !important;
-        border: 1px solid rgba(255, 255, 255, 0.1) !important;
-        color: #ffffff !important;
-        transition: all 0.3s ease !important;
+        box-shadow: none !important;
     }
     </style>
     """, unsafe_allow_html=True)
