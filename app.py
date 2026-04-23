@@ -66,8 +66,8 @@ st.markdown("""
     /* STIL FÖR INFO-KNAPPEN (Mobil & Desktop)              */
     /* ---------------------------------------------------- */
     
-    /* Vi säger åt Streamlits yttre rad att centrera om den innehåller en knapp */
-    div.element-container:has(div.stButton) {
+    /* Centrerar knappen snyggt inuti Streamlits mellersta kolumn */
+    div.stButton {
         display: flex !important;
         justify-content: center !important;
         width: 100% !important;
@@ -329,9 +329,12 @@ if "user_data" not in st.session_state:
 # ==========================================
 st.markdown("<h1 style='text-align: center; color: #f1cf0e;'>AI-driven jobbmatchning 🤖</h1>", unsafe_allow_html=True)
 
-# Centrerad info-knapp (CSS hanterar nu centreringen för att funka på mobilen!)
-if st.button("ℹ️ Hur funkar det?"):
-    show_how_it_works()
+# Vi använder samma centreringslogik [1, 2, 1] som uppladdningsrutan!
+spacer_left_btn, center_btn, spacer_right_btn = st.columns([1, 2, 1])
+with center_btn:
+    # Viktigt: Inget 'use_container_width=True', vilket hindrar den från att bli gigantisk på mobilen
+    if st.button("ℹ️ Hur funkar det?"):
+        show_how_it_works()
 
 # Renderar sparad chatthistorik
 for msg in st.session_state.messages:
