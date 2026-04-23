@@ -512,7 +512,7 @@ if st.session_state.step == "SEARCHING":
                         
                         # Extraktion och formatering av presentationsdata
                         category = rec.get('category', 'MATCH')
-                        cat_icon = "🟢 KÄRN-KOMPETENS" if category == "MATCH" else "🟠 STRETCH MÅL"
+                        cat_icon = "🟢 KÄRN-KOMPETENS" if category == "MATCH" else "🟠 STRETCH-MÅL"
                         
                         employer_text = job.get('employer_name') if pd.notna(job.get('employer_name')) else "Okänd arbetsgivare"
                         kommun_text = job.get('workplace_address_municipality') if pd.notna(job.get('workplace_address_municipality')) and job.get('workplace_address_municipality') != "" else "Okänd ort"
