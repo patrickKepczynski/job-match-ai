@@ -417,7 +417,7 @@ if st.session_state.step == "SEARCHING":
     with st.spinner("Matchar din profil mot relevanta jobb..."):
         
         # 1. Omvandla profil till vektor (Prefix 'query: ' krävs för E5-modellen)
-        cv_query = f"query: {st.session_state.user_data['anonymized_profile']}"
+        cv_query = f"query: Yrkesfält: {st.session_state.user_data['target_field']}. Profil: {st.session_state.user_data['anonymized_profile']}"
         # FIX: Här använder vi model_ai som vi laddade in högst upp i filen!
         cv_emb = model_ai.encode([cv_query]).astype('float32') 
         
