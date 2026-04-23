@@ -490,8 +490,8 @@ if st.session_state.step == "SEARCHING":
             JOBB-KANDIDATER: {jobs_context}
             """
             
-            #När appen ska motivera varför du passar för de specifika jobben den har hittat, behöver den vara lite "smartare" och mer kreativ för att koppla ihop synonymer. Därför höjer vi temperaturen något.
-            res = ask_gemini_safe(rank_prompt, temp=0.5)
+            #Hög precision: Med lägre temperatur (0.2) blir AI:n en mycket strängare dörrvakt mot fel jobb.
+            res = ask_gemini_safe(rank_prompt, temp=0.2)
             
             try:
                 if res is None:
@@ -564,7 +564,8 @@ if st.session_state.step == "SEARCHING":
                                 st.markdown(f"[📍 Visa på Google Maps](https://www.google.com/maps/search/?api=1&query={map_query})")
                             
                     if valid_jobs_rendered == 0:
-                        st.warning("Matchningsfel: Systemet kunde inte koppla LLM-referenserna mot FAISS-indexet.")
+                        # Om listan är tom betyder det att filtren var för hårda, inte att det är ett systemfel
+                        st.info("Inga jobb hittades som uppfyllde alla dina krav just nu. Testa att söka i en annan stad eller bredda din profil.")
                         
             except Exception as e:
                 st.error(f"Renderingsfel. Felkod: {e}")
