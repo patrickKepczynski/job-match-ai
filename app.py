@@ -62,21 +62,22 @@ st.markdown("""
         border-radius: 8px !important;
     }
             
-    /* Centrerar knappen över hela sidan med Streamlits interna ID */
+    /* Ser till att Streamlits yttre knapp-behållare tillåter centrering */
     div[data-testid="stButton"] {
-        display: flex !important;
-        justify-content: center !important;
+        text-align: center !important;
         width: 100% !important;
         margin-bottom: 20px !important;
     }
 
-    /* Stil för själva knappen (Mörkblå och anpassad bredd) */
+    /* Stil för själva knappen */
     div[data-testid="stButton"] button {
-        background-color: #0b3b60 !important; /* Mörkblå bakgrund från start */
+        background-color: #0b3b60 !important;
         border: 1px solid rgba(255, 255, 255, 0.2) !important;
         color: #ffffff !important;
-        padding: 0.5rem 2rem !important; 
-        width: max-content !important; /* Tvingar knappen att vara exakt lika bred som texten + padding */
+        padding: 0.4rem 1rem !important; /* MINSKAD PADDING: Från 2rem till 1rem för att göra knappen tajtare */
+        width: max-content !important; 
+        display: block !important; /* Krävs för att margin auto ska fungera */
+        margin: 0 auto !important; /* MAGIN: Detta tvingar knappen till exakt mitten oavsett vad Streamlit gör */
         border-radius: 8px !important;
         transition: all 0.3s ease !important;
     }
