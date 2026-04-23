@@ -61,6 +61,27 @@ st.markdown("""
         border: 1px dashed rgba(255, 255, 255, 0.3) !important; 
         border-radius: 8px !important;
     }
+            
+    /* Gör knappen mer minimalistisk och tar bort den svarta "blippen" */
+    div.stButton > button {
+        background-color: rgba(255, 255, 255, 0.05) !important;
+        border: 1px solid rgba(255, 255, 255, 0.1) !important;
+        color: #ffffff !important;
+        transition: all 0.3s ease !important;
+    }
+
+    /* Tar bort den svarta bakgrunden vid hover helt */
+    div.stButton > button:hover {
+        background-color: transparent !important; 
+        border-color: #4da3ff !important;
+        color: #4da3ff !important; /* Ändrar textfärgen till accentfärg istället */
+    }
+
+    /* Tar bort den röda/svarta ramen som Streamlit ibland lägger till vid klick */
+    div.stButton > button:focus:not(:active) {
+        border-color: #4da3ff !important;
+        color: #4da3ff !important;
+    }
     </style>
     """, unsafe_allow_html=True)
 
