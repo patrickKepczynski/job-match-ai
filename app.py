@@ -62,11 +62,22 @@ st.markdown("""
         border-radius: 8px !important;
     }
             
+    /* ---------------------------------------------------- */
+    /* STIL FÖR INFO-KNAPPEN (Mobil & Desktop)              */
+    /* ---------------------------------------------------- */
+    /* Tvingar container att ta hela bredden och centrera innehållet */
+    div[data-testid="stButton"] {
+        display: flex !important;
+        justify-content: center !important;
+        width: 100% !important;
+    }
+
     div[data-testid="stButton"] button {
         background-color: #0b3b60 !important;
         border: 1px solid rgba(255, 255, 255, 0.2) !important;
         color: #ffffff !important;
-        padding: 0.2rem 0.5rem !important; /* EXTREMT LITEN PADDING */
+        padding: 0.4rem 2rem !important; /* Ger snygg luft runt texten */
+        width: auto !important; /* Anpassar sig efter texten, inte skärmen! */
         border-radius: 8px !important;
         transition: all 0.3s ease !important;
     }
@@ -316,12 +327,9 @@ if "user_data" not in st.session_state:
 # ==========================================
 st.markdown("<h1 style='text-align: center; color: #f1cf0e;'>AI-driven jobbmatchning 🤖</h1>", unsafe_allow_html=True)
 
-# Centrerar knappen med hjälp av en extremt snäv mittenkolumn.
-# [5, 2, 5] gör att knappen bara får ta upp exakt så mycket plats som behövs.
-spacer_l, center_btn, spacer_r = st.columns([5, 2, 5])
-with center_btn:
-    if st.button("ℹ️ Hur funkar det?", use_container_width=True):
-        show_how_it_works()
+# Centrerad info-knapp (CSS hanterar nu centreringen för att funka på mobilen!)
+if st.button("ℹ️ Hur funkar det?"):
+    show_how_it_works()
 
 # Renderar sparad chatthistorik
 for msg in st.session_state.messages:
