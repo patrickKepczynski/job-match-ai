@@ -410,12 +410,14 @@ if st.session_state.step == "SEARCHING":
             Du agerar som en objektiv utvärderare. Baserat på profil: {st.session_state.user_data['anonymized_profile']}, välj ut de absolut bästa jobben (max 15).
             Kandidatnivå: {exp_level}.
 
+            Viktigt: Tilltala användaren direkt i du-form (använd "du", "dig", "din") i din motivering. Undvik att skriva "kandidaten".
+
             KATEGORISERA VARJE JOBB ENLIGT FÖLJANDE MATRIS:
-            - "MATCH": Passar kandidatens nuvarande tekniska och professionella nivå.
-            - "STRETCH": Seniora roller (5+ år) som matchar domänen men kräver mer erfarenhet.
+            - "MATCH": Passar din nuvarande tekniska och professionella nivå.
+            - "STRETCH": Seniora roller (5+ år) som matchar din domän men kräver mer erfarenhet.
 
             Returnera EXAKT ett JSON-objekt enligt formatet nedan (Använd ID från kontexten): 
-            [ {{ "id": "ID_FRÅN_LISTAN", "category": "MATCH", "reason": "Motivering till rekommendationen." }} ]
+            [ {{ "id": "ID_FRÅN_LISTAN", "category": "MATCH", "reason": "Din personliga motivering till varför just du passar för detta jobb." }} ]
             
             JOBB-KANDIDATER: {jobs_context}
             """
