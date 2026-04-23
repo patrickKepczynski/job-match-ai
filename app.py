@@ -82,6 +82,19 @@ st.markdown("""
         border-color: #4da3ff !important;
         color: #4da3ff !important;
     }
+            
+    /* Centrerar knappen på raden och gör den anpassad efter textlängd */
+    div.stButton {
+        text-align: center;
+    }
+
+    /* Din befintliga kod för knappen... */
+    div.stButton > button {
+        background-color: rgba(255, 255, 255, 0.05) !important;
+        border: 1px solid rgba(255, 255, 255, 0.1) !important;
+        color: #ffffff !important;
+        transition: all 0.3s ease !important;
+    }
     </style>
     """, unsafe_allow_html=True)
 
@@ -320,7 +333,7 @@ st.markdown("<h1 style='text-align: center; color: #ffffff;'>AI-driven jobbmatch
 # Ersätter den tidigare statiska beskrivningstexten för en renare och mer fokuserad startvy.
 spacer_l, center_btn, spacer_r = st.columns([1, 4, 1])
 with center_btn:
-    if st.button("ℹ️ Hur funkar det?", use_container_width=True):
+    if st.button("ℹ️ Hur funkar det?"):
         show_how_it_works()
 
 # Renderar sparad chatthistorik
