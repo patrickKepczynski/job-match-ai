@@ -62,25 +62,36 @@ st.markdown("""
         border-radius: 8px !important;
     }
             
-    /* Stil för själva knappen */
+    /* Centrerar knappen över hela sidan */
+    div.stButton {
+        display: flex !important;
+        justify-content: center !important;
+        width: 100% !important;
+        margin-bottom: 20px !important;
+    }
+
+    /* Stil för själva knappen (Mörkblå och anpassad bredd) */
     div.stButton > button {
-        background-color: rgba(255, 255, 255, 0.05) !important;
-        border: 1px solid rgba(255, 255, 255, 0.1) !important;
+        background-color: #0b3b60 !important; /* Mörkblå bakgrund från start */
+        border: 1px solid rgba(255, 255, 255, 0.2) !important;
         color: #ffffff !important;
+        padding: 0.5rem 2rem !important; /* Ger ett snyggt mellanrum runt texten */
+        width: auto !important; /* Tvingar knappen att "krama" texten */
+        border-radius: 8px !important;
         transition: all 0.3s ease !important;
     }
 
-    /* Hover-effekt utan svart blipp */
+    /* Hover-effekt (Lite ljusare blå) */
     div.stButton > button:hover {
-        background-color: transparent !important; 
+        background-color: #115386 !important; 
         border-color: #4da3ff !important;
-        color: #4da3ff !important;
+        color: #ffffff !important;
     }
 
-    /* Fokus-effekt */
+    /* Fokus-effekt (Tar bort röda ramar) */
     div.stButton > button:focus:not(:active) {
         border-color: #4da3ff !important;
-        color: #4da3ff !important;
+        color: #ffffff !important;
         box-shadow: none !important;
     }
     </style>
@@ -317,14 +328,10 @@ if "user_data" not in st.session_state:
 # ==========================================
 st.markdown("<h1 style='text-align: center; color: #f1cf0e;'>AI-driven jobbmatchning 🤖</h1>", unsafe_allow_html=True)
 
-# Centraliserad knapp för systeminformation (Dialog-trigg).
-# Ersätter den tidigare statiska beskrivningstexten för en renare och mer fokuserad startvy.
-# Vi ändrar proportionerna! [4, 2, 4] ger en mycket smalare mittenkolumn (20% av skärmen)
-spacer_l, center_btn, spacer_r = st.columns([4, 2, 4])
-with center_btn:
-    # Sätt tillbaka use_container_width=True så att knappen fyller precis denna lilla kolumn
-    if st.button("ℹ️ Hur funkar det?", use_container_width=True):
-        show_how_it_works()
+# Centraliserad knapp för systeminformation.
+# CSS-koden hanterar nu både den mörkblå färgen, padding och perfekt centrering.
+if st.button("ℹ️ Hur funkar det?"):
+    show_how_it_works()
 
 # Renderar sparad chatthistorik
 for msg in st.session_state.messages:
