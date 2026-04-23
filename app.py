@@ -83,9 +83,10 @@ st.markdown("""
         color: #4da3ff !important;
     }
             
-    /* Centrerar knappen på raden och gör den anpassad efter textlängd */
+    /* Centrerar knappen inuti sin Streamlit-kolumn med Flexbox */
     div.stButton {
-        text-align: center;
+        display: flex;
+        justify-content: center;
     }
 
     /* Din befintliga kod för knappen... */
