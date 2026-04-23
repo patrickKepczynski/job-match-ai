@@ -268,7 +268,7 @@ def anonymize_and_extract(cv_text):
     - TA BORT: Namn, telefonnummer, e-post, gatuadress, ålder och personnummer.
     - BEHÅLL: Yrkesroller, arbetsuppgifter, utbildning, kompetenser (skills), verktyg och språk.
     - PLATS: Leta efter vilken stad/kommun personen bor i. Staden MÅSTE ligga i SVERIGE. Om staden ligger utomlands, eller saknas, lämna tomt ("").
-    - ERFARENHETSNIVÅ: Bedöm erfarenhet. Svara ENDAST med: "Student/Junior", "Medior" eller "Senior".
+    - ERFARENHETSNIVÅ: Bedöm erfarenhetsnivån SPECIFIKT för det identifierade yrkesfältet. Om personen studerar detta just nu (t.ex. söker LIA/praktik) eller nyligen har bytt karriär, MÅSTE du sätta "Student/Junior", oavsett hur lång arbetslivserfarenhet de har inom andra områden. Svara ENDAST med: "Student/Junior", "Medior" eller "Senior".
 
     Identifiera även vilket yrkesfält som passar bäst.
     
@@ -478,9 +478,10 @@ if st.session_state.step == "SEARCHING":
             NIVÅ: {st.session_state.user_data.get('experience_level')}
 
             INSTRUKTIONER:
-            1. Kontrollera annonsens krav mot profilen. Om ett jobb kräver expertis som helt saknas (t.ex. IT-säkerhet när man söker BI), exkludera det.
-            2. Matchningen måste ligga inom eller nära yrkesfältet {st.session_state.user_data.get('target_field')}. 
-            3. Inkludera endast jobb som är en rimlig matchning. Om inga jobb passar, svara med en tom lista [].
+            1. Kontrollera annonsens krav mot profilen. Ta hänsyn till om användaren söker praktik (LIA) eller är junior. Om jobbet är en senior roll som kräver mångårig arbetslivserfarenhet inom {st.session_state.user_data.get('target_field')}, exkludera det. 
+            2. Matchningen måste ligga inom eller nära yrkesfältet {st.session_state.user_data.get('target_field')}. Godkänn INTE jobb inom personens äldre yrken (t.ex. försäljning eller administration) om de söker sig till en ny bransch.
+            3. För juniora roller och praktikplatser (LIA): Var tillåtande. Om profilen har teoretisk kunskap via utbildning i de system/språk som efterfrågas (t.ex. Python, SQL, PowerBI), räkna det som en godkänd matchning.
+            4. Om inga jobb passar, svara med en tom lista [].
 
             Svara endast med JSON: [ {{ "id": "ID", "category": "MATCH", "reason": "Motivering..." }} ]
             
