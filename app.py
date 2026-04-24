@@ -1,6 +1,5 @@
 import os
 import re
-import gc
 import time
 import json
 import pickle
@@ -169,7 +168,7 @@ def load_embedding_model():
     return SentenceTransformer('intfloat/multilingual-e5-small')
 
 @st.cache_resource
-def load_search_assets(_timestamp):
+def load_search_assets(timestamp):
     #Läser in FAISS-indexet och metadatan från hårddisken till RAM-minnet.
     try:
         index = faiss.read_index("index.faiss")
@@ -192,12 +191,6 @@ download_data_from_azure()
 # 2. Skapa kvitto och hantera minnet
 file_ts = os.path.getmtime("metadata.pkl") if os.path.exists("metadata.pkl") else 0
 
-if "last_ts" in st.session_state and st.session_state.last_ts != file_ts:
-    st.cache_resource.clear() # Rensar Streamlits cache
-    gc.collect()               # Tvingar Python att städa RAM-minnet direkt
-    st.toast("Databasen uppdaterad i minnet!", icon="🧹")
-
-st.session_state.last_ts = file_ts
 
 # 3. Ladda in tunga assets direkt (Nu ser roboten detta!)
 model_ai = load_embedding_model()
