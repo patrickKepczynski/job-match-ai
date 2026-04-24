@@ -120,13 +120,12 @@ except Exception as e:
 def download_data_from_azure():
     """
     1. Kollar om filerna saknas på servern.
-    2. Kollar om filerna är gamla (inte från idag).
+    2. Kollar om filen i Azure är nyare än den lokala filen (sekundprecision).
     3. Laddar ner från Azure om det behövs.
     Körs UTANFÖR cache för att undvika Streamlit-krascher.
     """
     files = ["index.faiss", "metadata.pkl"]
     container_name = "job-data"
-    today = datetime.date.today()
     
     try:
         connect_str = st.secrets["AZURE_STORAGE_CONNECTION_STRING"]
@@ -135,20 +134,25 @@ def download_data_from_azure():
         for file_name in files:
             should_download = False
             
+            # Skapa klient för blobben direkt för att kunna läsa dess metadata
+            blob_client = blob_service_client.get_blob_client(container=container_name, blob=file_name)
+            
             # Kontroll 1: Finns filen?
             if not os.path.exists(file_name):
                 should_download = True
             else:
-                # Kontroll 2: Är filen från idag?
-                file_time = datetime.date.fromtimestamp(os.path.getmtime(file_name))
-                if file_time < today:
+                # Kontroll 2: Är filen i Azure nyare än vår lokala kopia?
+                blob_props = blob_client.get_blob_properties()
+                blob_time = blob_props.last_modified.timestamp() # Tidsstämpel från molnet
+                local_time = os.path.getmtime(file_name)         # Tidsstämpel på din lokala server
+                
+                if blob_time > local_time:
                     should_download = True
-                    os.remove(file_name) # Städar bort gårdagens data
+                    os.remove(file_name) # Städar bort den gamla datan
             
             # Om vi saknar filen eller har raderat den gamla -> Ladda ner
             if should_download:
-                with st.spinner(f"Hämtar dagens uppdatering från Platsbanken..."):
-                    blob_client = blob_service_client.get_blob_client(container=container_name, blob=file_name)
+                with st.spinner(f"Hämtar uppdaterad data från Platsbanken..."):
                     with open(file_name, "wb") as download_file:
                         download_file.write(blob_client.download_blob().readall())
                 
