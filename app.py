@@ -495,7 +495,7 @@ if st.session_state.step == "SEARCHING":
                     valid_jobs_rendered = 0 
                     
                     for rec in recommendations:
-                        # Säkerställ att LLM inte halucinerat ett ID som inte existerar
+                        # Säkerställ att LLM inte hallucinerat ett ID som inte existerar
                         str_job_id = str(rec['id'])
                         safe_index_list = [str(x) for x in matches.index]
                         
