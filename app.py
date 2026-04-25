@@ -291,40 +291,39 @@ def extract_text_from_pdf(file):
 
 def anonymize_and_extract(cv_text):
     prompt = f"""
-    Du är en strikt rekryteringsassistent. Din uppgift är att anonymisera och sammanfatta detta CV.
+    Du är en strikt rekryteringsassistent. Din uppgift är att analysera detta CV för en AI-sökmotor.
     
-    - TA BORT: Namn, telefonnummer, e-post, gatuadress, ålder och personnummer.
-    - BEHÅLL: Yrkesroller, arbetsuppgifter, utbildning, kompetenser (skills), verktyg och språk.
-    - PLATS: Leta efter vilken stad/kommun personen bor i. Staden MÅSTE ligga i SVERIGE. Om staden ligger utomlands, eller saknas, lämna tomt ("").
-    - ERFARENHETSNIVÅ: Bedöm erfarenhet. Svara ENDAST med: "Student/Junior", "Medior" eller "Senior".
+    1. ANONYMISERA: Ta bort namn, kontaktuppgifter och ålder. Sammanfatta erfarenheten.
+    2. SEARCH IDENTITY: Skapa en komprimerad söksträng optimerad för vektorsökning. Fokusera 80% på personens NUVARANDE utbildning/mål-yrke och tekniska hårdkompetenser. Max 20% på historik.
+    3. SYNONYMER: Ge 3-5 starka synonymer eller relaterade yrkestitlar till personens målyrke för att bredda sökningen (t.ex. BI-analytiker -> Data Analyst, SQL-utvecklare).
+    4. PLATS: Identifiera staden där personen BOR (Titta på hemadress eller kontaktuppgifter). Ignorera orter för utbildning, skolor eller tidigare arbetsplatser. Tom sträng om uppgift saknas.
+    5. ERFARENHETSNIVÅ: Bedöm som "Student/Junior", "Medior" eller "Senior".
 
-    Identifiera även vilket yrkesfält som passar bäst.
-    
-    Svara i detta JSON-format:
+    Svara EXAKT i detta JSON-format:
     {{
       "anonymized_profile": "Din tvättade sammanfattning här...",
-      "target_field": "yrkesfält",
+      "search_query": "Söksträng med tunga nyckelord för vektormodellen...",
+      "target_field": "Huvudsakligt yrkesfält",
+      "synonyms": ["synonym1", "synonym2", "synonym3"],
       "target_city": "Stadens namn eller tom sträng",
       "experience_level": "Student/Junior",
-      "keywords": ["ord1", "ord2"]
+      "keywords": ["viktigaste", "hårdkompetenserna"]
     }}
 
     CV TEXT:
     {cv_text[:8000]}
     """
     
-    # temp=0.1 garanterar att formatet hålls strikt!
     res = ask_gemini_safe(prompt, temp=0.1)
     
     if res is None:
-        return {"anonymized_profile": "Nätverksfel", "target_field": "Okänt yrke", "target_city": "", "experience_level": "Okänd", "keywords": []}
+        return {"anonymized_profile": "Nätverksfel", "search_query": "", "target_field": "Okänt yrke", "synonyms": [], "target_city": "", "experience_level": "Okänd", "keywords": []}
     
     try:
-        # Eftersom vi tvingat JSON i ask_gemini_safe, fungerar json.loads direkt
-        return json.loads(res)
+        return json.loads(res.replace("```json", "").replace("```", "").strip())
     except Exception as e:
         print(f"JSON Parsing Error:\n{res}")
-        return {"anonymized_profile": "Kunde inte anonymisera", "target_field": "Okänt yrke", "target_city": "", "experience_level": "Okänd", "keywords": []}
+        return {"anonymized_profile": "Kunde inte anonymisera", "search_query": "", "target_field": "Okänt yrke", "synonyms": [], "target_city": "", "experience_level": "Okänd", "keywords": []}
 
 
 @st.dialog("Hur funkar det?")
@@ -444,63 +443,87 @@ if st.session_state.step == "SEARCHING":
     
     with st.spinner("Matchar din profil mot relevanta jobb..."):
         
-        # 1. Omvandla profil till vektor (Prefix 'query: ' krävs för E5-modellen)
-        cv_query = f"query: {st.session_state.user_data['anonymized_profile']}"
-        #Tvinga normalisering på CV-vektorn precis som i Guld-lagret
+        # Vi använder den renodlade 'search_query' för att slippa historiskt brus!
+        # Fallback till 'anonymized_profile' om den saknas.
+        query_text = st.session_state.user_data.get('search_query', st.session_state.user_data.get('anonymized_profile', ''))
+        cv_query = f"query: {query_text}"
+        
+        # Tvinga normalisering
         cv_emb = model_ai.encode([cv_query], normalize_embeddings=True).astype('float32')
         
-        # 2. Utför K-Nearest Neighbors (KNN) sökning i FAISS-index
-        D, I = index.search(cv_emb, 2000)
+        # Utför KNN-sökning
+        D, I = index.search(cv_emb, 4000)
         candidates = metadata.iloc[I[0]].copy()
         
-        # 3. Eftersom vi nu använder normaliserade vektorer + Inner Product i FAISS, 
-        # är avståndet (D) redan ett värde mellan 0 och 1 (Cosine Similarity). 
-        # Vi slipper den gamla formeln och multiplicerar bara med 100!
+        # Räkna ut procentuell matchning (0-100%)
         candidates['distance'] = D[0]
         candidates['match_score'] = (candidates['distance'] * 100).clip(0, 100).round(0).astype(int)
         
-        # 4. Geografisk Hard-Filtering (Kombinerar kolumnsök och fritextsök i annonsen)
+        # --- Geografisk Hard-Filtering ---
         loc_data = st.session_state.user_data.get("target_cities", {"display": [], "search": []})
-
-        # --- VISNING I APPEN ---
         st.info(f"🔍 Letar efter jobb i: {', '.join(loc_data['display']).title()}")
         
-        # --- LOGIK FÖR BAKGRUNDSSÖKNING ---
         target_search_list = [c for c in loc_data["search"] if c.strip()]
         location_pattern = '|'.join([re.escape(c) for c in target_search_list])
         
         is_missing_municipality = candidates['workplace_address_municipality'].isna() | (candidates['workplace_address_municipality'] == "")
-        
         mentions_city = (
             candidates['headline'].str.contains(location_pattern, case=False, na=False, regex=True) |
             candidates['description_text'].str.contains(location_pattern, case=False, na=False, regex=True)
         )
-        
+
+        # Vi letar nu efter ortnamnen i BÅDE kommun-kolumnen och texten samtidigt.
         matches = candidates[
-            (candidates['workplace_address_municipality'].str.lower().isin(target_search_list)) |
-            (is_missing_municipality & mentions_city)
+            candidates['workplace_address_municipality'].str.contains(location_pattern, case=False, na=False) |
+            candidates['headline'].str.contains(location_pattern, case=False, na=False) |
+            candidates['description_text'].str.contains(location_pattern, case=False, na=False)
         ]
 
-        # YRKES-FILTRERING (Hybrid RAG: Pandas kastar ut t.ex. säljare och montörer från IT-profiler)
-        # Vi hämtar det yrke AI:n tyckte passade bäst från CV-analysen
+        # EXPANDERAD YRKES-FILTRERING & KEYWORD BOOST
         target_field = st.session_state.user_data.get("target_field", "").strip()
+        synonyms = st.session_state.user_data.get("synonyms", [])
+        keywords = st.session_state.user_data.get("keywords", [])
+        exp_level = st.session_state.user_data.get("experience_level", "Okänd")
         
-        if target_field and target_field.lower() != "okänt yrke":
-            # Bryt ner yrket till nyckelord (t.ex. "Business", "Intelligence", "Data")
-            # och kasta bort korta ord som "och", "i", "en"
-            tf_words = [word for word in target_field.split() if len(word) > 3]
-            field_pattern = '|'.join([re.escape(w) for w in tf_words])
+        # Bygg ett brett nätverk av sökord (Fångar upp nischade jobb som XR)
+        valid_terms = [t for t in (synonyms + [target_field]) if len(t) > 2]
+        
+        if valid_terms:
+            field_pattern = '|'.join([re.escape(w) for w in valid_terms])
             
-            if field_pattern:
-                # Pandas motsvarighet till din SQL: Filtrera stenhårt på yrkesgrupp eller rubrik!
-                matches = matches[
-                    matches['occupation_field'].str.contains(field_pattern, case=False, na=False) |
-                    matches['occupation_group'].str.contains(field_pattern, case=False, na=False) |
-                    matches['headline'].str.contains(field_pattern, case=False, na=False)
-                ]
+            # Testa att filtrera stenhårt
+            strict_matches = matches[
+                matches['occupation_field'].str.contains(field_pattern, case=False, na=False) |
+                matches['occupation_group'].str.contains(field_pattern, case=False, na=False) |
+                matches['headline'].str.contains(field_pattern, case=False, na=False) |
+                matches['description_text'].str.contains(field_pattern, case=False, na=False) 
+            ]
+            
+            # Skyddsnätet! 
+            # Om det stenhårda filtret hittade jobb, använd det. 
+            # Annars, behåll den bredare listan och låt Gemini leta bland dem istället.
+            if not strict_matches.empty:
+                matches = strict_matches
+            else:
+                st.toast("⚠️ Strikta sökord gav 0 träffar lokalt. Breddar sökningen...", icon="🔄")
 
-        # Nu när bruset är rensat, plockar vi de topp 100 bästa för LLM:en att kika på
+
+        # KEYWORD BOOSTING (Putta upp de bästa träffarna till toppen)
+        if keywords:
+            keyword_pattern = '|'.join([re.escape(k) for k in keywords])
+            # Räkna träffar av kandidatens hårdkompetenser i annonsen
+            matches['keyword_hits'] = matches['headline'].str.count(keyword_pattern, flags=re.IGNORECASE) + \
+                                      matches['description_text'].str.count(keyword_pattern, flags=re.IGNORECASE)
+            
+            # Ge en boost på match_score (+2% per nyckelordsträff)
+            matches['match_score'] = (matches['match_score'] + (matches['keyword_hits'] * 2)).clip(0, 100)
+            
+            # Sortera om baserat på den nya, boostade poängen
+            matches = matches.sort_values(by='match_score', ascending=False)
+
+        # Nu när bruset är rensat och ordnat, plockar vi de topp 100 bästa för LLM:en att kika på
         matches = matches.head(100)
+        
 
         # 5. LLM-as-a-Judge (Re-ranking och motivering)
         if not matches.empty:
