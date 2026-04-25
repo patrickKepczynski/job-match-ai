@@ -446,16 +446,18 @@ if st.session_state.step == "SEARCHING":
         
         # 1. Omvandla profil till vektor (Prefix 'query: ' krävs för E5-modellen)
         cv_query = f"query: {st.session_state.user_data['anonymized_profile']}"
-        # FIX: Här använder vi model_ai som vi laddade in högst upp i filen!
-        cv_emb = model_ai.encode([cv_query]).astype('float32') 
+        #Tvinga normalisering på CV-vektorn precis som i Guld-lagret
+        cv_emb = model_ai.encode([cv_query], normalize_embeddings=True).astype('float32')
         
         # 2. Utför K-Nearest Neighbors (KNN) sökning i FAISS-index
         D, I = index.search(cv_emb, 2000)
         candidates = metadata.iloc[I[0]].copy()
         
-        # 3. Konvertera FAISS L2-avstånd till en approximativ Cosine Similarity Score (%)
+        # 3. Eftersom vi nu använder normaliserade vektorer + Inner Product i FAISS, 
+        # är avståndet (D) redan ett värde mellan 0 och 1 (Cosine Similarity). 
+        # Vi slipper den gamla formeln och multiplicerar bara med 100!
         candidates['distance'] = D[0]
-        candidates['match_score'] = ((1 - (candidates['distance'] / 2)) * 100).clip(0, 100).round(0).astype(int)
+        candidates['match_score'] = (candidates['distance'] * 100).clip(0, 100).round(0).astype(int)
         
         # 4. Geografisk Hard-Filtering (Kombinerar kolumnsök och fritextsök i annonsen)
         loc_data = st.session_state.user_data.get("target_cities", {"display": [], "search": []})
@@ -477,7 +479,28 @@ if st.session_state.step == "SEARCHING":
         matches = candidates[
             (candidates['workplace_address_municipality'].str.lower().isin(target_search_list)) |
             (is_missing_municipality & mentions_city)
-        ].head(100)
+        ]
+
+        # YRKES-FILTRERING (Hybrid RAG: Pandas kastar ut t.ex. säljare och montörer från IT-profiler)
+        # Vi hämtar det yrke AI:n tyckte passade bäst från CV-analysen
+        target_field = st.session_state.user_data.get("target_field", "").strip()
+        
+        if target_field and target_field.lower() != "okänt yrke":
+            # Bryt ner yrket till nyckelord (t.ex. "Business", "Intelligence", "Data")
+            # och kasta bort korta ord som "och", "i", "en"
+            tf_words = [word for word in target_field.split() if len(word) > 3]
+            field_pattern = '|'.join([re.escape(w) for w in tf_words])
+            
+            if field_pattern:
+                # Pandas motsvarighet till din SQL: Filtrera stenhårt på yrkesgrupp eller rubrik!
+                matches = matches[
+                    matches['occupation_field'].str.contains(field_pattern, case=False, na=False) |
+                    matches['occupation_group'].str.contains(field_pattern, case=False, na=False) |
+                    matches['headline'].str.contains(field_pattern, case=False, na=False)
+                ]
+
+        # Nu när bruset är rensat, plockar vi de topp 100 bästa för LLM:en att kika på
+        matches = matches.head(100)
 
         # 5. LLM-as-a-Judge (Re-ranking och motivering)
         if not matches.empty:
