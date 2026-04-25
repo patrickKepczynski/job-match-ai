@@ -116,79 +116,51 @@ except Exception as e:
 # 2. DATA- OCH MODELLHANTERING
 # ==========================================
 
-# Vi mappar de lokala filnamnen vid lokal testmiljö, så att vi kan köra utan Azure-anslutning när vi utvecklar.
-LOCAL_METADATA = "metadata.pkl"  # Innehåller annons-datan (tidigare silver_ads.pkl)
-LOCAL_INDEX = "index.faiss"     # FAISS-indexet (tidigare faiss_index.bin)
-
-def get_cache_trigger():
+def download_data_from_azure():
     """
-    Skapar en unik nyckel som ändras kl 03:05 UTC varje dag.
-    Detta tvingar Streamlit att köra download_data_from_azure() 
-    på nytt efter att GitHub Actions har kört sin ping.
+    1. Kollar om filerna saknas på servern.
+    2. Kollar om filen i Azure är nyare än den lokala filen (sekundprecision).
+    3. Laddar ner från Azure om det behövs.
+    Körs UTANFÖR cache för att undvika Streamlit-krascher.
     """
-    # Vi utgår från UTC-tid eftersom din YAML-fil körs i UTC
-    now_utc = datetime.datetime.now(datetime.timezone.utc)
+    files = ["index.faiss", "metadata.pkl"]
+    container_name = "job-data"
     
-    # Om klockan är före 03:15 UTC, betrakta det som "gårdagens" körning
-    if now_utc.time() < datetime.time(3, 15):
-        trigger_date = (now_utc - datetime.timedelta(days=1)).date()
-    else:
-        trigger_date = now_utc.date()
-        
-    return trigger_date.strftime("%Y-%m-%d")
-
-# Vi lägger till cache-trigger som parameter för att styra när synken körs
-@st.cache_data(show_spinner=False)
-def download_data_from_azure(cache_trigger): # Nu är funktionen låst till cache_trigger (datumet)
-    
-    # LADDA NER DATA FRÅN AZURE BLOB STORAGE ---
-    # Vi kollar om filerna redan finns lokalt. Om inte, hämtar vi dem från molnet.
     try:
-        # Vi hämtar anslutningssträngen från st.secrets (fungerar både lokalt och i molnet)
-        if "AZURE_STORAGE_CONNECTION_STRING" in st.secrets:
-            conn_str = st.secrets["AZURE_STORAGE_CONNECTION_STRING"]
-        else:
-            # Om strängen saknas kör vi på lokala filer om de finns (bra för test-branch)
-            if os.path.exists(LOCAL_METADATA) and os.path.exists(LOCAL_INDEX):
-                return
-            st.error("Kritisk brist: AZURE_STORAGE_CONNECTION_STRING saknas i secrets.toml")
-            return
-
-        # Skapar klienten vid behov (Lazy Loading) för att undvika DNS-fel vid uppstart
-        temp_service_client = BlobServiceClient.from_connection_string(conn_str)
-        container_client = temp_service_client.get_container_client("gold-layer")
-
-        # Vi definierar mappningen: (Namn på Azure, Namn lokalt)
-        files_to_sync = [
-            ("metadata.plk", LOCAL_METADATA), 
-            ("index.faiss", LOCAL_INDEX)
-        ]
-
-        for blob_name, local_path in files_to_sync:
-            blob_client = container_client.get_blob_client(blob_name)
+        connect_str = st.secrets["AZURE_STORAGE_CONNECTION_STRING"]
+        blob_service_client = BlobServiceClient.from_connection_string(connect_str)
+        
+        for file_name in files:
+            should_download = False
             
-            # Logik för att upptäcka om molnet har nyare data
-            should_update = False
-            if not os.path.exists(local_path):
-                should_update = True
+            # Skapa klient för blobben direkt för att kunna läsa dess metadata
+            blob_client = blob_service_client.get_blob_client(container=container_name, blob=file_name)
+            
+            # Kontroll 1: Finns filen?
+            if not os.path.exists(file_name):
+                should_download = True
             else:
-                # Jämför tidsstämplar för att se om molnet har laddat upp ny data
+                # Kontroll 2: Är filen i Azure nyare än vår lokala kopia?
                 blob_props = blob_client.get_blob_properties()
-                if blob_props.last_modified.timestamp() > os.path.getmtime(local_path):
-                    should_update = True
-
-            if should_update:
-                with st.spinner(f"Synkroniserar {blob_name}..."):
-                    with open(local_path, "wb") as f:
-                        f.write(blob_client.download_blob().readall())
-                st.info(f"Uppdaterad: {local_path} hämtades från Azure.")
-
+                blob_time = blob_props.last_modified.timestamp() # Tidsstämpel från molnet
+                local_time = os.path.getmtime(file_name)         # Tidsstämpel på din lokala server
+                
+                if blob_time > local_time:
+                    should_download = True
+                    os.remove(file_name) # Städar bort den gamla datan
+            
+            # Om vi saknar filen eller har raderat den gamla -> Ladda ner
+            if should_download:
+                with st.spinner(f"Hämtar uppdaterad data från Platsbanken..."):
+                    with open(file_name, "wb") as download_file:
+                        download_file.write(blob_client.download_blob().readall())
+                
+                # Diskret notis som försvinner (inga permanenta gröna rutor!)
+                st.toast(f"✅ Jobbannonserna är uppdaterade!", icon="🔄")
+                
     except Exception as e:
-        # Vid test lokalt kör vi på de lokala filerna om de existerar
-        if os.path.exists(LOCAL_METADATA) and os.path.exists(LOCAL_INDEX):
-            st.warning(f"Lokal testmiljö.")
-        else:
-            st.error(f"Kunde inte hämta data från Platsbanken. Fel: {e}")
+        st.error(f"Kunde inte hämta data från Platsbanken. Fel: {e}")
+        st.stop() # Stoppar körningen snyggt om Azure skulle ligga nere
 
 @st.cache_resource
 def load_embedding_model():
@@ -214,7 +186,7 @@ def load_search_assets(timestamp):
 # --- KÖR NEDLADDNINGEN INNAN MODELLERNA LADDAS IN ---
 # Detta garanterar att filerna finns på plats när cache-funktionen nedan anropas
 # 1. Kolla om vi behöver ladda ner från Azure (Körs alltid först)
-download_data_from_azure(get_cache_trigger())
+download_data_from_azure()
 
 # 2. Skapa kvitto och hantera minnet
 file_ts = os.path.getmtime("metadata.pkl") if os.path.exists("metadata.pkl") else 0
