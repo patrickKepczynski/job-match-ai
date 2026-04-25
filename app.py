@@ -127,40 +127,54 @@ def download_data_from_azure():
     container_name = "job-data"
     
     try:
-        connect_str = st.secrets["AZURE_STORAGE_CONNECTION_STRING"]
-        blob_service_client = BlobServiceClient.from_connection_string(connect_str)
-        
-        for file_name in files:
-            should_download = False
+        # Vi hämtar anslutningssträngen från st.secrets (fungerar både lokalt och i molnet)
+        if "AZURE_STORAGE_CONNECTION_STRING" in st.secrets:
+            conn_str = st.secrets["AZURE_STORAGE_CONNECTION_STRING"]
+        else:
+            # Om strängen saknas kör vi på lokala filer om de finns (bra för test-branch)
+            if os.path.exists(LOCAL_METADATA) and os.path.exists(LOCAL_INDEX):
+                return
+            st.error("Kritisk brist: AZURE_STORAGE_CONNECTION_STRING saknas i secrets.toml")
+            return
+
+        # Skapar klienten vid behov (Lazy Loading) för att undvika DNS-fel vid uppstart
+        temp_service_client = BlobServiceClient.from_connection_string(conn_str)
+        container_client = temp_service_client.get_container_client("job-data")
+
+        # Vi definierar mappningen: (Namn på Azure, Namn lokalt)
+        files_to_sync = [
+            ("metadata.pkl", LOCAL_METADATA), 
+            ("index.faiss", LOCAL_INDEX)
+        ]
+
+        for blob_name, local_path in files_to_sync:
+            blob_client = container_client.get_blob_client(blob_name)
             
-            # Skapa klient för blobben direkt för att kunna läsa dess metadata
-            blob_client = blob_service_client.get_blob_client(container=container_name, blob=file_name)
-            
-            # Kontroll 1: Finns filen?
-            if not os.path.exists(file_name):
-                should_download = True
+            should_update = False
+            # Ladda ner om filen saknas helt (t.ex. vid omstart i molnet)
+            if not os.path.exists(local_path):
+                should_update = True
             else:
-                # Kontroll 2: Är filen i Azure nyare än vår lokala kopia?
+                # Kolla om filen i Azure är nyare än vår lokala
                 blob_props = blob_client.get_blob_properties()
-                blob_time = blob_props.last_modified.timestamp() # Tidsstämpel från molnet
-                local_time = os.path.getmtime(file_name)         # Tidsstämpel på din lokala server
+                if blob_props.last_modified.timestamp() > os.path.getmtime(local_path):
+                    should_update = True
+
+            if should_update:
+                with st.spinner(f"Synkroniserar {blob_name} från databasen..."):
+                    with open(local_path, "wb") as f:
+                        f.write(blob_client.download_blob().readall())
                 
-                if blob_time > local_time:
-                    should_download = True
-                    os.remove(file_name) # Städar bort den gamla datan
-            
-            # Om vi saknar filen eller har raderat den gamla -> Ladda ner
-            if should_download:
-                with st.spinner(f"Hämtar uppdaterad data från Platsbanken..."):
-                    with open(file_name, "wb") as download_file:
-                        download_file.write(blob_client.download_blob().readall())
-                
-                # Diskret notis som försvinner (inga permanenta gröna rutor!)
-                st.toast(f"✅ Jobbannonserna är uppdaterade!", icon="🔄")
-                
+                # Diskret notis istället för st.info som fastnar på skärmen
+                st.toast(f"✅ {blob_name} är uppdaterad!", icon="🔄")
+
     except Exception as e:
-        st.error(f"Kunde inte hämta data från Platsbanken. Fel: {e}")
-        st.stop() # Stoppar körningen snyggt om Azure skulle ligga nere
+        # Fallback om Azure är nere men vi åtminstone har filer på disken
+        if os.path.exists(LOCAL_METADATA) and os.path.exists(LOCAL_INDEX):
+            st.warning(f"Kunde inte nå Azure just nu. Använder befintliga sparade filer. Fel: {e}")
+        else:
+            st.error(f"Kunde inte hämta data från Platsbanken och inga lokala filer finns. Fel: {e}")
+            st.stop()
 
 @st.cache_resource
 def load_embedding_model():
