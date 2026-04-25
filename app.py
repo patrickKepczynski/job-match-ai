@@ -137,28 +137,18 @@ def get_cache_trigger():
         
     return trigger_date.strftime("%Y-%m-%d")
 
-# Vi lägger till cache-trigger som parameter för att styra när synken körs
 @st.cache_data(show_spinner=False)
-def download_data_from_azure(cache_trigger): # Nu är funktionen låst till cache_trigger (datumet)
+def download_data_from_azure(cache_trigger, conn_str):
+    """
+    Kärnlogik för nedladdning. Helt fri från st.spinner och st.toast.
+    Returnerar en lista med filer som uppdaterades, eller ett felmeddelande.
+    """
+    updated_files = []
     
-    # LADDA NER DATA FRÅN AZURE BLOB STORAGE ---
-    # Vi kollar om filerna redan finns lokalt. Om inte, hämtar vi dem från molnet.
     try:
-        # Vi hämtar anslutningssträngen från st.secrets (fungerar både lokalt och i molnet)
-        if "AZURE_STORAGE_CONNECTION_STRING" in st.secrets:
-            conn_str = st.secrets["AZURE_STORAGE_CONNECTION_STRING"]
-        else:
-            # Om strängen saknas kör vi på lokala filer om de finns (bra för test-branch)
-            if os.path.exists(LOCAL_METADATA) and os.path.exists(LOCAL_INDEX):
-                return
-            st.error("Kritisk brist: AZURE_STORAGE_CONNECTION_STRING saknas i secrets.toml")
-            return
-
-        # Skapar klienten vid behov (Lazy Loading) för att undvika DNS-fel vid uppstart
         temp_service_client = BlobServiceClient.from_connection_string(conn_str)
         container_client = temp_service_client.get_container_client("job-data")
 
-        # Vi definierar mappningen: (Namn på Azure, Namn lokalt)
         files_to_sync = [
             ("metadata.pkl", LOCAL_METADATA), 
             ("index.faiss", LOCAL_INDEX)
@@ -168,30 +158,71 @@ def download_data_from_azure(cache_trigger): # Nu är funktionen låst till cach
             blob_client = container_client.get_blob_client(blob_name)
             
             should_update = False
-            # Ladda ner om filen saknas helt (t.ex. vid omstart i molnet)
             if not os.path.exists(local_path):
                 should_update = True
             else:
-                # Kolla om filen i Azure är nyare än vår lokala
                 blob_props = blob_client.get_blob_properties()
                 if blob_props.last_modified.timestamp() > os.path.getmtime(local_path):
                     should_update = True
 
             if should_update:
-                with st.spinner(f"Synkroniserar {blob_name} från databasen..."):
-                    with open(local_path, "wb") as f:
-                        f.write(blob_client.download_blob().readall())
+                with open(local_path, "wb") as f:
+                    f.write(blob_client.download_blob().readall())
+                updated_files.append(blob_name)
                 
-                # Diskret notis istället för st.info som fastnar på skärmen
-                st.toast(f"✅ {blob_name} är uppdaterad!", icon="🔄")
+        return {"status": "success", "updated": updated_files}
 
     except Exception as e:
-        # Fallback om Azure är nere men vi åtminstone har filer på disken
+        return {"status": "error", "message": str(e)}
+
+# --- 1. KÖR NEDLADDNINGEN ---
+if "AZURE_STORAGE_CONNECTION_STRING" in st.secrets:
+    conn_str = st.secrets["AZURE_STORAGE_CONNECTION_STRING"]
+    
+    # Kör UI-logiken HÄR, utanför cachen
+    with st.spinner("Säkerställer senaste datan från Azure..."):
+        # Notera att vi anropar rätt funktion här!
+        result = download_data_from_azure(get_cache_trigger(), conn_str)
+    
+    if result["status"] == "success":
+        for f in result["updated"]:
+            st.toast(f"✅ {f} är uppdaterad!", icon="🔄")
+    else:
         if os.path.exists(LOCAL_METADATA) and os.path.exists(LOCAL_INDEX):
-            st.warning(f"Kunde inte nå Azure just nu. Använder befintliga sparade filer. Fel: {e}")
+            st.warning(f"Kunde inte nå Azure just nu. Använder befintliga sparade filer. Fel: {result['message']}")
         else:
-            st.error(f"Kunde inte hämta data från Platsbanken och inga lokala filer finns. Fel: {e}")
+            st.error(f"Kritiskt fel: Kunde inte hämta data från Azure och inga lokala filer finns. Fel: {result['message']}")
             st.stop()
+else:
+    if not (os.path.exists(LOCAL_METADATA) and os.path.exists(LOCAL_INDEX)):
+        st.error("Kritisk brist: AZURE_STORAGE_CONNECTION_STRING saknas i secrets.toml")
+        st.stop()
+
+
+# --- 2. LADDA MODELLER OCH ASSETS ---
+@st.cache_resource
+def load_embedding_model():
+    return SentenceTransformer('intfloat/multilingual-e5-small')
+
+@st.cache_resource
+def load_search_assets(timestamp):
+    try:
+        index = faiss.read_index(LOCAL_INDEX)
+        with open(LOCAL_METADATA, "rb") as f:
+            metadata = pickle.load(f)
+
+        if 'id' in metadata.columns:
+            metadata = metadata.set_index('id')
+
+        return index, metadata
+    except Exception as e:
+        st.error(f"Fel vid inläsning av lokala datafiler: {e}")
+        st.stop()
+
+# Skapa kvitto och ladda in i RAM
+file_ts = os.path.getmtime(LOCAL_METADATA) if os.path.exists(LOCAL_METADATA) else 0
+model_ai = load_embedding_model()
+index, metadata = load_search_assets(file_ts)
 
 @st.cache_resource
 def load_embedding_model():
@@ -214,10 +245,6 @@ def load_search_assets(timestamp):
         st.error(f"Fel vid inläsning av lokala datafiler: {e}")
         st.stop()
 
-# --- KÖR NEDLADDNINGEN INNAN MODELLERNA LADDAS IN ---
-# Detta garanterar att filerna finns på plats när cache-funktionen nedan anropas
-# 1. Kolla om vi behöver ladda ner från Azure (Körs alltid först)
-download_data_from_azure(get_cache_trigger())
 
 # 2. Skapa kvitto och hantera minnet
 file_ts = os.path.getmtime("metadata.pkl") if os.path.exists("metadata.pkl") else 0
