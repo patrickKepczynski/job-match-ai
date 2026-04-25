@@ -454,10 +454,12 @@ if st.session_state.step == "SEARCHING":
         # Utför KNN-sökning
         D, I = index.search(cv_emb, 4000)
         candidates = metadata.iloc[I[0]].copy()
-        
-        # Räkna ut procentuell matchning (0-100%)
+
         candidates['distance'] = D[0]
-        candidates['match_score'] = (candidates['distance'] * 100).clip(0, 100).round(0).astype(int)
+        
+        # Uppdaterad beräkning för att nå 90%+ vid bra matchningar
+        raw_sim = candidates['distance']
+        candidates['match_score'] = (((raw_sim - 0.4) / (0.75 - 0.4)) * 38 + 60).clip(60, 99).round(0).astype(int)
         
         # --- Geografisk Hard-Filtering ---
         loc_data = st.session_state.user_data.get("target_cities", {"display": [], "search": []})
@@ -477,7 +479,7 @@ if st.session_state.step == "SEARCHING":
             candidates['workplace_address_municipality'].str.contains(location_pattern, case=False, na=False) |
             candidates['headline'].str.contains(location_pattern, case=False, na=False) |
             candidates['description_text'].str.contains(location_pattern, case=False, na=False)
-        ]
+]
 
         # EXPANDERAD YRKES-FILTRERING & KEYWORD BOOST
         target_field = st.session_state.user_data.get("target_field", "").strip()
@@ -515,8 +517,8 @@ if st.session_state.step == "SEARCHING":
             matches['keyword_hits'] = matches['headline'].str.count(keyword_pattern, flags=re.IGNORECASE) + \
                                       matches['description_text'].str.count(keyword_pattern, flags=re.IGNORECASE)
             
-            # Ge en boost på match_score (+2% per nyckelordsträff)
-            matches['match_score'] = (matches['match_score'] + (matches['keyword_hits'] * 2)).clip(0, 100)
+            # Ge en boost på match_score (+5% per nyckelordsträff)
+            matches['match_score'] = (matches['match_score'] + (matches['keyword_hits'] * 5)).clip(0, 100)
             
             # Sortera om baserat på den nya, boostade poängen
             matches = matches.sort_values(by='match_score', ascending=False)
