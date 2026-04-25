@@ -156,39 +156,42 @@ def download_data_from_azure(cache_trigger): # Nu är funktionen låst till cach
 
         # Skapar klienten vid behov (Lazy Loading) för att undvika DNS-fel vid uppstart
         temp_service_client = BlobServiceClient.from_connection_string(conn_str)
-        container_client = temp_service_client.get_container_client("gold-layer")
+        container_client = temp_service_client.get_container_client("job-data")
 
         # Vi definierar mappningen: (Namn på Azure, Namn lokalt)
         files_to_sync = [
-            ("metadata.plk", LOCAL_METADATA), 
+            ("metadata.pkl", LOCAL_METADATA), 
             ("index.faiss", LOCAL_INDEX)
         ]
 
         for blob_name, local_path in files_to_sync:
             blob_client = container_client.get_blob_client(blob_name)
             
-            # Logik för att upptäcka om molnet har nyare data
             should_update = False
+            # Ladda ner om filen saknas helt (t.ex. vid omstart i molnet)
             if not os.path.exists(local_path):
                 should_update = True
             else:
-                # Jämför tidsstämplar för att se om molnet har laddat upp ny data
+                # Kolla om filen i Azure är nyare än vår lokala
                 blob_props = blob_client.get_blob_properties()
                 if blob_props.last_modified.timestamp() > os.path.getmtime(local_path):
                     should_update = True
 
             if should_update:
-                with st.spinner(f"Synkroniserar {blob_name}..."):
+                with st.spinner(f"Synkroniserar {blob_name} från databasen..."):
                     with open(local_path, "wb") as f:
                         f.write(blob_client.download_blob().readall())
-                st.info(f"Uppdaterad: {local_path} hämtades från Azure.")
+                
+                # Diskret notis istället för st.info som fastnar på skärmen
+                st.toast(f"✅ {blob_name} är uppdaterad!", icon="🔄")
 
     except Exception as e:
-        # Vid test lokalt kör vi på de lokala filerna om de existerar
+        # Fallback om Azure är nere men vi åtminstone har filer på disken
         if os.path.exists(LOCAL_METADATA) and os.path.exists(LOCAL_INDEX):
-            st.warning(f"Lokal testmiljö.")
+            st.warning(f"Kunde inte nå Azure just nu. Använder befintliga sparade filer. Fel: {e}")
         else:
-            st.error(f"Kunde inte hämta data från Platsbanken. Fel: {e}")
+            st.error(f"Kunde inte hämta data från Platsbanken och inga lokala filer finns. Fel: {e}")
+            st.stop()
 
 @st.cache_resource
 def load_embedding_model():
