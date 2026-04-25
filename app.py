@@ -117,8 +117,8 @@ except Exception as e:
 # ==========================================
 
 # Vi mappar de lokala filnamnen vid lokal testmiljö, så att vi kan köra utan Azure-anslutning när vi utvecklar.
-LOCAL_METADATA = "metadata.pkl"  # Innehåller annons-datan (tidigare silver_ads.pkl)
-LOCAL_INDEX = "index.faiss"     # FAISS-indexet (tidigare faiss_index.bin)
+LOCAL_METADATA = "metadata.pkl"  # Innehåller annons-datan 
+LOCAL_INDEX = "index.faiss"     # FAISS-indexet 
 
 def get_cache_trigger():
     """
@@ -126,7 +126,7 @@ def get_cache_trigger():
     Detta tvingar Streamlit att köra download_data_from_azure() 
     på nytt efter att GitHub Actions har kört sin ping.
     """
-    # Vi utgår från UTC-tid eftersom din YAML-fil körs i UTC
+    # Vi utgår från UTC-tid eftersom vår YAML-fil körs i UTC
     now_utc = datetime.datetime.now(datetime.timezone.utc)
     
     # Om klockan är före 03:15 UTC, betrakta det som "gårdagens" körning
