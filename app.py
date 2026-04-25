@@ -484,9 +484,10 @@ if st.session_state.step == "SEARCHING":
 
         candidates['distance'] = D[0]
         
-        # Uppdaterad beräkning för att nå 90%+ vid bra matchningar
+        # 1. Justera bas-score (Gör den lite tuffare för att undvika inflation)
         raw_sim = candidates['distance']
-        candidates['match_score'] = (((raw_sim - 0.4) / (0.75 - 0.4)) * 38 + 60).clip(60, 99).round(0).astype(int)
+        # Vi använder en logik som ger mer spridning mellan bra och mycket bra träffar
+        candidates['match_score'] = (((raw_sim - 0.3) / (0.8 - 0.3)) * 40 + 55).clip(55, 95).round(0).astype(int)
         
         # --- Geografisk Hard-Filtering ---
         loc_data = st.session_state.user_data.get("target_cities", {"display": [], "search": []})
@@ -540,41 +541,45 @@ if st.session_state.step == "SEARCHING":
         # KEYWORD BOOSTING (Putta upp de bästa träffarna till toppen)
         if keywords:
             keyword_pattern = '|'.join([re.escape(k) for k in keywords])
-            # Räkna träffar av kandidatens hårdkompetenser i annonsen
             matches['keyword_hits'] = matches['headline'].str.count(keyword_pattern, flags=re.IGNORECASE) + \
                                       matches['description_text'].str.count(keyword_pattern, flags=re.IGNORECASE)
             
-            # Ge en boost på match_score (+5% per nyckelordsträff)
-            matches['match_score'] = (matches['match_score'] + (matches['keyword_hits'] * 5)).clip(0, 100)
+            # +2% istället för +5% gör att inte ALLA hamnar på 100% direkt
+            matches['match_score'] = (matches['match_score'] + (matches['keyword_hits'] * 2)).clip(0, 100)
             
-            # Sortera om baserat på den nya, boostade poängen
-            matches = matches.sort_values(by='match_score', ascending=False)
+            # 1. Sortera ALLTID på match_score oavsett om keywords fanns eller inte
+        matches = matches.sort_values(by='match_score', ascending=False)
 
-        # Nu när bruset är rensat och ordnat, plockar vi de topp 100 bästa för LLM:en att kika på
+        # 2. Hård filtrering: Behåll endast jobb mellan 85% och 100%
+        matches = matches[(matches['match_score'] >= 85) & (matches['match_score'] <= 100)]
+
+        # 3. Begränsa bruset. Vi behåller topp 100 för UI/logik, 
+        # men skickar bara de 30 absolut bästa till LLM för att spara tokens och latens.
         matches = matches.head(100)
         
 
         # 5. LLM-as-a-Judge (Re-ranking och motivering)
         if not matches.empty:
             jobs_context = ""
-            # Begränsar till topp 30 för att optimera API-tokens och svarslatens
-            for i, (idx, row) in enumerate(matches.head(30).iterrows()):
-                jobs_context += f"\n[ID: {idx}] {row['headline']} ({row['occupation']})\n{row['description_text'][:200]}...\n"
+            # Öka från head(30) till head(60) så att Gemini har mer att välja på
+            for i, (idx, row) in enumerate(matches.head(60).iterrows()):
+                jobs_context += f"\n[ID: {idx}] {row['headline']} ({row['occupation']})\n{row['description_text'][:4000]}...\n"
 
             exp_level = st.session_state.user_data.get('experience_level', 'Okänd')
 
             rank_prompt = f"""
-            Du agerar som en objektiv utvärderare. Baserat på profil: {st.session_state.user_data['anonymized_profile']}, välj ut de absolut bästa jobben (max 15).
+            Du agerar som en objektiv utvärderare. Baserat på profil: {st.session_state.user_data['anonymized_profile']}, välj ut de absolut bästa jobben (sikta på ca 25-30 stycken).
             Kandidatnivå: {exp_level}.
 
-            Viktigt: Tilltala användaren direkt i du-form (använd "du", "dig", "din") i din motivering. Undvik att skriva "kandidaten".
+            Viktigt: Var generös men relevant. Om jobbet ligger inom rätt yrkesområde, ta med det.
+            Tilltala användaren direkt i du-form.
 
             KATEGORISERA VARJE JOBB ENLIGT FÖLJANDE MATRIS:
             - "MATCH": Passar din nuvarande tekniska och professionella nivå.
-            - "STRETCH": Seniora roller (5+ år) som matchar din domän men kräver mer erfarenhet.
+            - "STRETCH": Roller som kräver lite mer erfarenhet eller har ett bredare ansvar.
 
-            Returnera EXAKT ett JSON-objekt enligt formatet nedan (Använd ID från kontexten): 
-            [ {{ "id": "ID_FRÅN_LISTAN", "category": "MATCH", "reason": "Din personliga motivering till varför just du passar för detta jobb." }} ]
+            Returnera EXAKT ett JSON-objekt enligt formatet nedan: 
+            [ {{ "id": "ID_FRÅN_LISTAN", "category": "MATCH", "reason": "Motivering..." }} ]
             
             JOBB-KANDIDATER: {jobs_context}
             """
