@@ -116,6 +116,9 @@ except Exception as e:
 # 2. DATA- OCH MODELLHANTERING
 # ==========================================
 
+LOCAL_METADATA = "metadata.pkl"
+LOCAL_INDEX = "index.faiss"
+
 def download_data_from_azure():
     """
     1. Kollar om filerna saknas på servern.
