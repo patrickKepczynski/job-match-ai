@@ -11,6 +11,7 @@ import faiss
 import streamlit as st
 from google import genai
 from sentence_transformers import SentenceTransformer
+import gc  #(Garbage Collector för RAM-städning)
 
 from azure.storage.blob import BlobServiceClient
 
@@ -117,7 +118,7 @@ except Exception as e:
 # ==========================================
 
 # Vi mappar de lokala filnamnen vid lokal testmiljö, så att vi kan köra utan Azure-anslutning när vi utvecklar.
-LOCAL_METADATA = "metadata.pkl"  # Innehåller annons-datan 
+LOCAL_METADATA = "metadata.parquet"  # Innehåller annons-datan 
 LOCAL_INDEX = "index.faiss"     # FAISS-indexet 
 
 def get_cache_trigger():
@@ -150,7 +151,7 @@ def download_data_from_azure(cache_trigger, conn_str):
         container_client = temp_service_client.get_container_client("job-data")
 
         files_to_sync = [
-            ("metadata.pkl", LOCAL_METADATA), 
+            ("metadata.parquet", LOCAL_METADATA), 
             ("index.faiss", LOCAL_INDEX)
         ]
 
@@ -200,42 +201,21 @@ else:
 
 
 # --- 2. LADDA MODELLER OCH ASSETS ---
-@st.cache_resource
-def load_embedding_model():
-    return SentenceTransformer('intfloat/multilingual-e5-small')
 
-@st.cache_resource
-def load_search_assets(timestamp):
-    try:
-        index = faiss.read_index(LOCAL_INDEX)
-        with open(LOCAL_METADATA, "rb") as f:
-            metadata = pickle.load(f)
-
-        if 'id' in metadata.columns:
-            metadata = metadata.set_index('id')
-
-        return index, metadata
-    except Exception as e:
-        st.error(f"Fel vid inläsning av lokala datafiler: {e}")
-        st.stop()
-
-# Skapa kvitto och ladda in i RAM
-file_ts = os.path.getmtime(LOCAL_METADATA) if os.path.exists(LOCAL_METADATA) else 0
-model_ai = load_embedding_model()
-index, metadata = load_search_assets(file_ts)
-
-@st.cache_resource
+@st.cache_resource(max_entries=1) # Max entries stoppar minnesläckan över tid!
 def load_embedding_model():
     #Laddar in AI-modellen till RAM-minnet en gång per session.
     return SentenceTransformer('intfloat/multilingual-e5-small')
 
-@st.cache_resource
+@st.cache_resource(max_entries=1) # Max entries
 def load_search_assets(timestamp):
     #Läser in FAISS-indexet och metadatan från hårddisken till RAM-minnet.
     try:
-        index = faiss.read_index("index.faiss")
-        with open("metadata.pkl", "rb") as f:
-            metadata = pickle.load(f)
+        index = faiss.read_index(LOCAL_INDEX)
+        
+        # Använder Pandas Parquet för snabbare och extremt minnessnål laddning
+        # Eftersom vi sparade "category" i ETL, minns Pandas det och sparar 60% RAM automatiskt!
+        metadata = pd.read_parquet(LOCAL_METADATA) 
 
         if 'id' in metadata.columns:
             metadata = metadata.set_index('id')
@@ -245,12 +225,10 @@ def load_search_assets(timestamp):
         st.error(f"Fel vid inläsning av lokala datafiler: {e}")
         st.stop()
 
+# 2. Skapa kvitto och hantera minnet (Triggar omladdning om filen ändrats på disk)
+file_ts = os.path.getmtime(LOCAL_METADATA) if os.path.exists(LOCAL_METADATA) else 0
 
-# 2. Skapa kvitto och hantera minnet
-file_ts = os.path.getmtime("metadata.pkl") if os.path.exists("metadata.pkl") else 0
-
-
-# 3. Ladda in tunga assets direkt (Nu ser roboten detta!)
+# 3. Laddar in tunga assets direkt 
 model_ai = load_embedding_model()
 index, metadata = load_search_assets(file_ts)
 
@@ -660,4 +638,16 @@ if st.session_state.step == "SEARCHING":
         else:
             st.warning("Inga statistiskt signifikanta vektor-matchningar funna i valt kluster.")
         
+        # --- MINNESSTÄDNING ---
+        # Tvingar frigöring av lokala kopior i arbetsminnet efter varje avslutad sökning
+        if 'candidates' in locals():
+            del candidates
+        if 'matches' in locals():
+            del matches
+        if 'strict_matches' in locals():
+            del strict_matches
+        
+        gc.collect() # Ber operativsystemet att samla in skräp direkt!
+        # --------------------------------------
+
         st.session_state.step = "DONE"
