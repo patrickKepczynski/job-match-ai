@@ -185,10 +185,7 @@ if "AZURE_STORAGE_CONNECTION_STRING" in st.secrets:
         # Notera att vi anropar rätt funktion här!
         result = download_data_from_azure(get_cache_trigger(), conn_str)
     
-    if result["status"] == "success":
-        for f in result["updated"]:
-            st.toast(f"✅ {f} är uppdaterad!", icon="🔄")
-    else:
+    if result["status"] != "success":
         if os.path.exists(LOCAL_METADATA) and os.path.exists(LOCAL_INDEX):
             st.warning(f"Kunde inte nå Azure just nu. Använder befintliga sparade filer. Fel: {result['message']}")
         else:
