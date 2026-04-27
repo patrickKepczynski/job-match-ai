@@ -235,10 +235,10 @@ index, metadata = load_search_assets(file_ts)
 # ==========================================
 def ask_gemini_safe(prompt, model_name="gemini-3.1-flash-lite-preview", max_retries=3, temp=0.1): # Låg temperatur för att minimera hallucinationer och bibehålla strikt format, särskilt viktigt för JSON-svar.
     wait_time = 2
-    # Säker wrapper för anrop till LLM med inbyggd retry-loop
+
+    # Säker wrapper för anrop till LLM med inbyggd retry-loop och exponering av fel i UI:t.
     for attempt in range(max_retries):
         try:
-            # Tvingar fram JSON-format och sätter önskad temperatur
             res = client.models.generate_content(
                 model=model_name, 
                 contents=prompt,
@@ -250,10 +250,14 @@ def ask_gemini_safe(prompt, model_name="gemini-3.1-flash-lite-preview", max_retr
             return res.text 
         except Exception as e:
             if attempt < max_retries - 1:
+                # Valfritt: En diskret toast när den försöker igen, så du vet att den kämpar på i bakgrunden
+                st.toast(f"⚠️ Nätverksstrul. Försöker igen (försök {attempt + 1}/{max_retries})...", icon="⏳")
                 time.sleep(wait_time)
-                wait_time *= 2 # Dubbla väntetiden vid nästa försök
+                wait_time *= 2 
             else:
                 print(f"API Error efter max försök: {e}")
+                # HÄR SKICKAR VI FELET TILL UI:t
+                st.error(f"🚨 Kritiskt nätverksfel: Kunde inte nå Googles AI-tjänster efter {max_retries} försök. Detaljer: {e}")
                 return None
 
 def get_nearby_locations(city):
@@ -405,6 +409,13 @@ if st.session_state.step == "AWAITING_CV":
         with st.spinner("Tar bort dina personliga uppgifter och analyserar din erfarenhet samt kompetens..."):
             raw_text = extract_text_from_pdf(uploaded_file)
             ai_data = anonymize_and_extract(raw_text)
+
+            # NÖDBROMS
+            # Om AI-analysen kraschade helt, avbryt processen.
+            if ai_data.get("anonymized_profile") == "Nätverksfel":
+                st.warning("Ett fel uppstod vid tolkningen av ditt CV, troligtvis på grund av en nätverksbegränsning eller brandvägg. Vänligen ladda om sidan eller försök på ett annat nätverk.")
+                st.stop() # Stoppar applikationen från att köra vidare koden nedanför!
+
             st.session_state.user_data.update(ai_data)
             
             target_city = ai_data.get("target_city", "").strip()
