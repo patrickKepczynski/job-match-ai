@@ -12,7 +12,7 @@ import streamlit as st
 from google import genai
 from sentence_transformers import SentenceTransformer
 import gc  #(Garbage Collector för RAM-städning)
-
+from zoneinfo import ZoneInfo
 from azure.storage.blob import BlobServiceClient
 
 # ==========================================
@@ -396,14 +396,23 @@ if st.session_state.step == "AWAITING_CV":
     spacer_left, center_upload, spacer_right = st.columns([1, 2, 1])
     with center_upload:
         with st.container(border=True):
-            st.markdown(f"<h3 style='color: #ffffff; margin-top: 0;'> Få en skräddarsydd matchning mot {job_count} lediga jobb på Platsbanken</h3>", unsafe_allow_html=True)
+            st.markdown(f"<h3 style='color: #ffffff; margin-top: 0;'> Få en skräddarsydd matchning mot {job_count}* lediga jobb på Platsbanken</h3>", unsafe_allow_html=True)
             st.markdown("<div style='color: #ffffff; font-size: 14px; margin-bottom: 15px;'>📄 Ladda upp ditt CV i PDF-format så initieras AI-matchningen.</div>", unsafe_allow_html=True)
             uploaded_file = st.file_uploader("", type="pdf")
 
             if file_ts > 0:
-                # Konverterar tidsstämpeln till ett snyggt format (ÅÅÅÅ-MM-DD)
-                update_date = datetime.datetime.fromtimestamp(file_ts).strftime('%Y-%m-%d')
-                st.markdown(f"<div style='color: #ffffff; font-size: 12px; font-style: italic; text-align: left; margin-top: 5px;'>Jobbannonser uppdaterade: {update_date}</div>", unsafe_allow_html=True)
+                # Använd Sveriges/Europas tidszon (hanterar sommar/vintertid automatiskt)
+                cet_tz = ZoneInfo("Europe/Stockholm")
+                
+                # Läs in tidsstämpeln som UTC och konvertera till vår lokala tidszon
+                dt_utc = datetime.datetime.fromtimestamp(file_ts, tz=datetime.timezone.utc)
+                dt_cet = dt_utc.astimezone(cet_tz)
+                
+                # Formatera som ÅÅÅÅ-MM-DD HH:MM
+                update_date = dt_cet.strftime('%Y-%m-%d')
+                update_time = dt_cet.strftime('%H:%M')
+                
+                st.markdown(f"<div style='color: #ffffff; font-size: 12px; font-style: italic; text-align: left; margin-top: 5px;'>*Jobbannonser uppdaterade den {update_date}, kl. {update_time}</div>", unsafe_allow_html=True)
             
     if uploaded_file:
         with st.spinner("Tar bort dina personliga uppgifter och analyserar din erfarenhet samt kompetens..."):
