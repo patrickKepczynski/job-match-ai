@@ -345,7 +345,7 @@ def show_how_it_works():
 <ul style="margin-top: 15px; margin-bottom: 15px; padding-left: 20px;">
 <li style="margin-bottom: 8px;"><b>Matchningsgrad (%):</b> Beräknas via avancerad vektor-likhet mellan profil och annons.</li>
 <li style="margin-bottom: 8px;"><b>Varför matchar jobbet:</b> Transparent motivering genererad av LLM (Large Language Model).</li>
-<li style="margin-bottom: 8px;"><b>Datapipeline:</b> Automatiserad synkronisering mot Platsbanken för dagsfärska annonser.</li>
+<li style="margin-bottom: 8px;"><b>Datapipeline:</b> Automatiserad synkronisering varje morgon mot Platsbanken för färska annonser.</li>
 <li style="margin-bottom: 8px;"><b>Integritet:</b> Persondata anonymiseras genom lokal bearbetning före analys.</li>
 </ul>
 <p style="margin-bottom: 0;">Målet är att effektivisera jobbsökandet genom semantisk förståelse av faktisk kompetens.</p>
