@@ -82,6 +82,12 @@ flowchart TD
 | [Silver](fabric_etl/2_Silver_layer.ipynb) | Uses PySpark to infer nested schemas, flatten structures, clean skill arrays, remove unnecessary columns and standardize fields before writing `silver_ads`. |
 | [Gold](fabric_etl/3_Gold_layer.ipynb) | Deduplicates by advertisement ID, reuses existing vectors, generates new normalized embeddings in batches, removes expired IDs, builds the FAISS index and exports aligned Parquet metadata to Azure. |
 
+### Microsoft Fabric pipeline implementation
+
+![Microsoft Fabric ETL pipeline showing Bronze, Silver and Gold notebook orchestration and historical runs](docs/screenshots/Pipeline.png)
+
+*Original Microsoft Fabric pipeline and run history, captured before the trial expired. The screenshot documents the implemented notebook orchestration rather than a currently running deployment.*
+
 ### Retrieval and engineering decisions
 
 - **Embedding model:** normalized, 384-dimensional E5 vectors with the recommended `passage:` and `query:` prefixes. Inner product on unit vectors is equivalent to cosine similarity.
@@ -164,12 +170,12 @@ job-match-ai/
 ├── docs/
 │   └── screenshots/
 │       ├── cv-upload.webp
-│       └── job-matches.webp
+│       ├── job-matches.webp
+│       └── Pipeline.png
 ├── fabric_etl/
 │   ├── 1_Bronze_layer.ipynb
 │   ├── 2_Silver_layer.ipynb
-│   ├── 3_Gold_layer.ipynb
-│   └── Pipeline.png
+│   └── 3_Gold_layer.ipynb
 ├── Bot prototype w. SQL-RAG.ipynb
 ├── evaluation.ipynb
 ├── app.py
@@ -269,7 +275,7 @@ AI Karriär-Agent hjälper arbetssökande att hitta relevanta lediga tjänster u
 
 ### Arkitektur
 
-Se [arkitekturdiagrammet](#architecture) för hela flödet.
+Se [arkitekturdiagrammet](#architecture) för hela flödet. Se även [skärmbilden från den implementerade Microsoft Fabric-pipelinen](#microsoft-fabric-pipeline-implementation) med orkestrering och historiska körningar.
 
 | Lager | Bearbetning |
 | --- | --- |
