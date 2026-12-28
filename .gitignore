@@ -25,3 +25,9 @@ env/
 *.faiss
 *.pkl
 *.parquet
+
+# Undantag endast för granskade, privattransformerade demoassets.
+# Originalfilerna metadata.parquet och index.faiss i roten förblir ignorerade.
+!demo_data/
+!demo_data/*.parquet
+!demo_data/*.faiss
