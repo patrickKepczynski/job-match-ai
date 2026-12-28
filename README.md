@@ -30,7 +30,7 @@ AI Career-Agent helps job seekers discover relevant vacancies based on the meani
 - **Hybrid retrieval:** retrieve up to 4,000 nearest advertisements, apply geographical and occupational filters, and boost the match score by five percentage points per detected keyword occurrence, capped at 100.
 - **Geographical expansion:** Gemini proposes municipalities and neighbourhoods within an estimated 60-minute commuting area. This is a language-model estimate, not a measured travel-time calculation.
 - **LLM-assisted ranking:** Gemini reviews up to 30 candidates and returns up to 15 recommended jobs, distinguishing core matches from stretch opportunities and explaining the reasons for selection.
-- **Data minimisation:** regex-based masking of selected contact information in advertisements and removal of selected contact fields during ETL. CV redaction and profile extraction currently take place through Gemini.
+- **Data minimisation:** regex-based masking of selected contact information in advertisements and removal of selected contact fields during ETL. Email addresses, Swedish phone numbers, personal identity numbers and LinkedIn/GitHub links in CVs are masked locally before profile extraction by Gemini.
 - **Incremental embedding generation:** reuse stored vectors for existing advertisement IDs, embed new IDs, and remove advertisements no longer present in the refreshed Silver dataset.
 - **Cloud delivery:** publish the FAISS index and compressed Parquet metadata to Azure Blob Storage; the Streamlit app can also use compatible local copies.
 
@@ -58,7 +58,7 @@ flowchart TD
     subgraph APP["Streamlit · interactive retrieval"]
         L["Local FAISS index + metadata"]
         U["PDF CV upload"] --> X["Extract text · PyMuPDF"]
-        X --> Q["Gemini · profile extraction / redaction"]
+        X --> Q["Local regex masking → Gemini · profile extraction"]
         Q --> E["E5 query embedding"]
         E --> R["FAISS retrieval"]
         L --> R
@@ -179,6 +179,8 @@ job-match-ai/
 ├── Bot prototype w. SQL-RAG.ipynb
 ├── evaluation.ipynb
 ├── app.py
+├── pii.py
+├── test_pii.py
 ├── requirements.txt
 ├── .gitignore
 ├── LICENSE
@@ -238,7 +240,7 @@ Use a fictional CV for demonstration until the privacy and security limitations 
 This is a portfolio prototype rather than a production recruitment system.
 
 - Ad masking reduces the exposure of selected contact fields, but regex rules do not guarantee that all personal information is removed.
-- The current CV extraction step sends up to 8,000 characters of extracted CV text to Gemini for profile extraction and redaction. Local PII masking before the API call, explicit consent and appropriate provider configuration would be required for a stronger privacy posture.
+- Before the CV text is sent to Gemini (up to 8,000 characters), email addresses, Swedish phone numbers, personal identity numbers and LinkedIn/GitHub links are masked locally. Masking is pattern-based: names, addresses, age and other identifying details can still reach Gemini. A stronger privacy posture would need name detection, explicit consent and appropriate provider configuration.
 - The commuting area is estimated by an LLM; a routing service would be needed for measured travel times and transport-mode constraints.
 - Further work includes content-hash-based embedding invalidation for updated advertisements, shared retrieval logic for app and evaluation, a versioned synthetic demo dataset, structured response validation, and human-labelled ranking metrics.
 - Recommendations are intended to assist individual job seekers, not make automated employment decisions.
@@ -297,7 +299,7 @@ Se den engelska dokumentationen för [projektstruktur](#project-structure), [ins
 
 ### Integritet och vidareutveckling
 
-Regexmaskning kan missa personuppgifter. CV-text skickas i nuvarande version till Gemini för profilbearbetning och maskning; den är inte garanterat anonymiserad före API-anropet. Starkare lokal personuppgiftsmaskning, samtycke, validering av LLM-svar, mätning av verkliga restider och en mer omfattande utvärdering är naturliga nästa steg.
+Regexmaskning kan missa personuppgifter. E-post, svenska telefonnummer, personnummer och LinkedIn/GitHub-länkar i CV:t maskas lokalt, men namn, adress och annan CV-text skickas till Gemini för profilbearbetning. CV:t är alltså inte anonymiserat före API-anropet. Namnigenkänning, samtycke, validering av LLM-svar, mätning av verkliga restider och en mer omfattande utvärdering är naturliga nästa steg.
 
 Projektet är ett tekniskt portfolioarbete och inte ett färdigt system för automatiserade anställningsbeslut.
 

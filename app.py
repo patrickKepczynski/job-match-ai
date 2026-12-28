@@ -13,6 +13,7 @@ from sentence_transformers import SentenceTransformer
 import gc  #(Garbage Collector för RAM-städning)
 from zoneinfo import ZoneInfo
 from azure.storage.blob import BlobServiceClient
+from pii import mask_pii
 
 # ==========================================
 # 1. KONFIGURATION & GRÄNSSNITT (UI)
@@ -295,6 +296,8 @@ def extract_text_from_pdf(file):
     return "".join([page.get_text() for page in doc])
 
 def anonymize_and_extract(cv_text):
+    # Maska lokalt innan texten kortas av och skickas till API:t
+    cv_text = mask_pii(cv_text)
     prompt = f"""
     Du är en strikt rekryteringsassistent. Din uppgift är att analysera detta CV för en AI-sökmotor.
     
@@ -345,7 +348,7 @@ def show_how_it_works():
 <li style="margin-bottom: 8px;"><b>Matchningsgrad (%):</b> Beräknas via avancerad vektor-likhet mellan profil och annons.</li>
 <li style="margin-bottom: 8px;"><b>Varför matchar jobbet:</b> Transparent motivering genererad av LLM (Large Language Model).</li>
 <li style="margin-bottom: 8px;"><b>Datapipeline:</b> Automatiserad synkronisering varje morgon mot Platsbanken för färska annonser.</li>
-<li style="margin-bottom: 8px;"><b>Integritet:</b> Persondata anonymiseras genom lokal bearbetning före analys.</li>
+<li style="margin-bottom: 8px;"><b>Integritet:</b> E-post, svenska telefonnummer, personnummer och LinkedIn/GitHub-länkar maskas lokalt med mönstermatchning. Övrig CV-text, t.ex. namn och adress, skickas till Google Gemini för analys.</li>
 </ul>
 <p style="margin-bottom: 0;">Målet är att effektivisera jobbsökandet genom semantisk förståelse av faktisk kompetens.</p>
 </div>"""
@@ -397,6 +400,7 @@ if st.session_state.step == "AWAITING_CV":
         with st.container(border=True):
             st.markdown(f"<h3 style='color: #ffffff; margin-top: 0;'> Få en skräddarsydd matchning mot {job_count}* lediga jobb på Platsbanken</h3>", unsafe_allow_html=True)
             st.markdown("<div style='color: #ffffff; font-size: 14px; margin-bottom: 15px;'>📄 Ladda upp ditt CV i PDF-format så initieras AI-matchningen.</div>", unsafe_allow_html=True)
+            st.markdown("<div style='color: #ffffff; font-size: 12px; margin-bottom: 10px;'>CV-texten analyseras av Google Gemini. Vissa kontaktuppgifter maskas först, men inte namn eller adress.</div>", unsafe_allow_html=True)
             uploaded_file = st.file_uploader("", type="pdf")
 
             if file_ts > 0:
@@ -414,7 +418,7 @@ if st.session_state.step == "AWAITING_CV":
                 st.markdown(f"<div style='color: #ffffff; font-size: 12px; font-style: italic; text-align: left; margin-top: 5px;'>*Jobbannonser uppdaterade den {update_date}, kl. {update_time}</div>", unsafe_allow_html=True)
             
     if uploaded_file:
-        with st.spinner("Tar bort dina personliga uppgifter och analyserar din erfarenhet samt kompetens..."):
+        with st.spinner("Analyserar din erfarenhet och kompetens..."):
             raw_text = extract_text_from_pdf(uploaded_file)
             ai_data = anonymize_and_extract(raw_text)
 
