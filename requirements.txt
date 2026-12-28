@@ -5,6 +5,8 @@ streamlit==1.56.0
 google-genai==1.73.1
 sentence-transformers==5.4.1
 torch==2.11.0+cpu
+# transformers probes torchvision when present; keep the CPU build aligned with torch.
+torchvision==0.26.0+cpu
 transformers==5.5.4
 faiss-cpu==1.13.2
 pandas==3.0.2
